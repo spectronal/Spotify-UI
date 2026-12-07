@@ -1486,11 +1486,150 @@ end
 local SectionMethods = {}
 SectionMethods.__index = SectionMethods
 
+function SectionMethods:IsCollapsed()
+	return self._collapsed == true
+end
+
+function SectionMethods:SetCollapsed(collapsed, instant)
+	if self._destroyed or not self._collapsible or not self._content then
+		return self
+	end
+	local targetCollapsed = collapsed == true
+	if self._collapsed == targetCollapsed and not self._collapseTween then
+		return self
+	end
+	self._collapsed = targetCollapsed
+
+	if self._collapseConnection then
+		self._collapseConnection:Disconnect()
+		self._collapseConnection = nil
+	end
+	if self._collapseTween then
+		self._collapseTween:Cancel()
+		self._collapseTween = nil
+	end
+
+	local animate = self._window
+		and self._window._animationsEnabled
+		and instant ~= true
+	local targetRotation = targetCollapsed and -90 or 0
+
+	if self._chevron then
+		if animate then
+			playTween(self._chevron, FAST_TWEEN_INFO, { Rotation = targetRotation })
+		else
+			self._chevron.Rotation = targetRotation
+		end
+	end
+
+	local content = self._content
+	local contentLayout = self._contentLayout
+
+	if not animate then
+		if targetCollapsed then
+			content.AutomaticSize = Enum.AutomaticSize.None
+			content.ClipsDescendants = true
+			content.Size = UDim2.new(1, 0, 0, 0)
+			content.Visible = false
+		else
+			content.Visible = true
+			content.ClipsDescendants = false
+			content.Size = UDim2.new(1, 0, 0, 0)
+			content.AutomaticSize = Enum.AutomaticSize.Y
+		end
+		return self
+	end
+
+	if targetCollapsed then
+		local startHeight = math.max(content.AbsoluteSize.Y, contentLayout and contentLayout.AbsoluteContentSize.Y or 0)
+		content.AutomaticSize = Enum.AutomaticSize.None
+		content.ClipsDescendants = true
+		content.Size = UDim2.new(1, 0, 0, startHeight)
+		content.Visible = true
+
+		local tween = playTween(content, TWEEN_INFO, {
+			Size = UDim2.new(1, 0, 0, 0),
+		})
+		self._collapseTween = tween
+		local conn
+		conn = tween.Completed:Connect(function()
+			if conn then
+				conn:Disconnect()
+			end
+			if self._collapseConnection == conn then
+				self._collapseConnection = nil
+			end
+			if self._collapseTween == tween then
+				self._collapseTween = nil
+			end
+			if not self._destroyed and self._collapsed then
+				content.Visible = false
+			end
+		end)
+		self._collapseConnection = conn
+	else
+		content.Visible = true
+		content.AutomaticSize = Enum.AutomaticSize.None
+		content.ClipsDescendants = true
+		local currentHeight = content.AbsoluteSize.Y
+		local targetHeight = math.max(contentLayout and contentLayout.AbsoluteContentSize.Y or 0, 0)
+		content.Size = UDim2.new(1, 0, 0, currentHeight)
+
+		if targetHeight <= 0 then
+			content.ClipsDescendants = false
+			content.Size = UDim2.new(1, 0, 0, 0)
+			content.AutomaticSize = Enum.AutomaticSize.Y
+			return self
+		end
+
+		local tween = playTween(content, TWEEN_INFO, {
+			Size = UDim2.new(1, 0, 0, targetHeight),
+		})
+		self._collapseTween = tween
+		local conn
+		conn = tween.Completed:Connect(function()
+			if conn then
+				conn:Disconnect()
+			end
+			if self._collapseConnection == conn then
+				self._collapseConnection = nil
+			end
+			if self._collapseTween == tween then
+				self._collapseTween = nil
+			end
+			if not self._destroyed and not self._collapsed then
+				content.ClipsDescendants = false
+				content.Size = UDim2.new(1, 0, 0, 0)
+				content.AutomaticSize = Enum.AutomaticSize.Y
+			end
+		end)
+		self._collapseConnection = conn
+	end
+
+	return self
+end
+
+function SectionMethods:ToggleCollapsed()
+	return self:SetCollapsed(not self._collapsed)
+end
+
 function SectionMethods:Destroy()
 	if self._destroyed then
 		return
 	end
 	self._destroyed = true
+
+	if self._collapseConnection then
+		self._collapseConnection:Disconnect()
+		self._collapseConnection = nil
+	end
+	if self._collapseTween then
+		self._collapseTween:Cancel()
+		self._collapseTween = nil
+	end
+	if self._headerMaid then
+		self._headerMaid:Cleanup()
+	end
 
 	local componentMaids = {}
 	for componentMaid in pairs(self._componentMaids or {}) do
@@ -3405,11 +3544,35 @@ function TabMethods:Destroy()
 	end
 end
 
-function TabMethods:CreateSection(name)
+function TabMethods:CreateSection(nameOrConfig, options)
 	assert(
 		not self._destroyed and not self._window._destroyed,
 		"[SpotifyUI] The tab or window has already been destroyed."
 	)
+	local sectionName = ""
+	local collapsible = true
+	local initialCollapsed = false
+
+	if type(nameOrConfig) == "table" then
+		sectionName = nameOrConfig.Name or nameOrConfig.Title or nameOrConfig.Text or ""
+		if nameOrConfig.Collapsible == false then
+			collapsible = false
+		end
+		initialCollapsed = nameOrConfig.Collapsed == true
+	else
+		sectionName = nameOrConfig and tostring(nameOrConfig) or ""
+		if type(options) == "table" then
+			if options.Collapsible == false then
+				collapsible = false
+			end
+			initialCollapsed = options.Collapsed == true
+		end
+	end
+	local hasTitle = sectionName ~= ""
+	if not hasTitle then
+		collapsible = false
+	end
+
 	local hasPreviousSection = #self._sections > 0
 	local sectionFrame = create("Frame", {
 		Name = "Section",
@@ -3449,40 +3612,119 @@ function TabMethods:CreateSection(name)
 		})
 	end
 
-	if name and tostring(name) ~= "" then
-		local titleHolder = create("Frame", {
-			Name = "SectionHeader",
-			Size = UDim2.new(1, 0, 0, 24),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			LayoutOrder = -1,
-			ZIndex = 8,
-			Parent = sectionFrame,
-		})
-		makeTextLabel(titleHolder, {
-			Name = "SectionTitle",
-			Position = UDim2.fromOffset(12, 2),
-			Size = UDim2.new(1, -24, 0, 20),
-			Font = Enum.Font.GothamBold,
-			Text = tostring(name),
-			TextColor3 = Theme.Text,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextSize = 15,
-			ZIndex = 8,
-		})
+	local headerMaid = Maid.new()
+	local headerButton = nil
+	local chevronIcon = nil
+
+	if hasTitle then
+		if collapsible then
+			headerButton = makeTextButton(sectionFrame, {
+				Name = "SectionHeader",
+				Size = UDim2.new(1, 0, 0, 28),
+				BackgroundColor3 = Theme.Card,
+				BackgroundTransparency = 1,
+				Text = "",
+				LayoutOrder = -1,
+				ZIndex = 8,
+			})
+			addCorner(headerButton, RADIUS_MD)
+			makeTextLabel(headerButton, {
+				Name = "SectionTitle",
+				Position = UDim2.fromOffset(12, 0),
+				Size = UDim2.new(1, -44, 1, 0),
+				Font = Enum.Font.GothamBold,
+				Text = tostring(sectionName),
+				TextColor3 = Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextSize = 15,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 9,
+			})
+			chevronIcon = makeIcon(headerButton, {
+				Icon = "chevron-down",
+				InstanceName = "SectionChevron",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -12, 0.5, 0),
+				Size = UDim2.fromOffset(15, 15),
+				Color = Theme.Subtext,
+				ZIndex = 9,
+			})
+		else
+			local titleHolder = create("Frame", {
+				Name = "SectionHeader",
+				Size = UDim2.new(1, 0, 0, 24),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				LayoutOrder = -1,
+				ZIndex = 8,
+				Parent = sectionFrame,
+			})
+			makeTextLabel(titleHolder, {
+				Name = "SectionTitle",
+				Position = UDim2.fromOffset(12, 2),
+				Size = UDim2.new(1, -24, 0, 20),
+				Font = Enum.Font.GothamBold,
+				Text = tostring(sectionName),
+				TextColor3 = Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextSize = 15,
+				ZIndex = 8,
+			})
+		end
 	end
+
+	local contentContainer = create("Frame", {
+		Name = "SectionContent",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = false,
+		LayoutOrder = 1,
+		ZIndex = 6,
+		Parent = sectionFrame,
+	})
+	local contentLayout = create("UIListLayout", {
+		Padding = UDim.new(0, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = contentContainer,
+	})
 
 	local section = setmetatable({
 		_window = self._window,
-		_name = name and tostring(name) or "",
+		_name = tostring(sectionName),
 		_tab = self,
 		_frame = sectionFrame,
-		_content = sectionFrame,
+		_content = contentContainer,
+		_contentLayout = contentLayout,
 		_padding = padding,
 		_layout = layout,
+		_chevron = chevronIcon,
+		_headerMaid = headerMaid,
+		_collapsible = collapsible,
+		_collapsed = false,
+		_collapseTween = nil,
+		_collapseConnection = nil,
 		_componentMaids = {},
 		_destroyed = false,
 	}, SectionMethods)
+
+	if headerButton and chevronIcon then
+		headerMaid:Give(headerButton.MouseEnter:Connect(function()
+			playTween(headerButton, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
+			setIconColor(chevronIcon, Theme.Text, FAST_TWEEN_INFO)
+		end))
+		headerMaid:Give(headerButton.MouseLeave:Connect(function()
+			playTween(headerButton, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
+			setIconColor(chevronIcon, Theme.Subtext, FAST_TWEEN_INFO)
+		end))
+		headerMaid:Give(headerButton.MouseButton1Click:Connect(function()
+			section:ToggleCollapsed()
+		end))
+		if initialCollapsed then
+			section:SetCollapsed(true, true)
+		end
+	end
 
 	table.insert(self._sections, section)
 	return section
@@ -4369,6 +4611,10 @@ function WindowMethods:_activateSearchResult(result)
 		self:SelectTab(result.Tab)
 	end
 
+	if result.Section and not result.Section._destroyed and result.Section:IsCollapsed() then
+		result.Section:SetCollapsed(false, true)
+	end
+
 	task.defer(function()
 		if self._destroyed or not result.Root or not result.Root.Parent then
 			return
@@ -4903,6 +5149,9 @@ function WindowMethods:SetVisible(visible, instant)
 	if self._destroyed then
 		return self
 	end
+	if self._closing and visible == true then
+		return self
+	end
 
 	local isVisible = visible == true
 	if self._visible == isVisible and not self._visibilityAnimating then
@@ -4973,6 +5222,10 @@ function WindowMethods:SetVisible(visible, instant)
 			end
 			if not self._visible then
 				self:_setLayerVisibility(false)
+				if self._destroyOnClose then
+					self:Destroy()
+					return
+				end
 			else
 				self._miniScale.Scale = miniTargetScale
 			end
@@ -5024,6 +5277,10 @@ function WindowMethods:SetVisible(visible, instant)
 
 		if not self._visible then
 			self:_setLayerVisibility(false)
+			if self._destroyOnClose then
+				self:Destroy()
+				return
+			end
 		else
 			self._uiScale.Scale = mainTargetScale
 			self._outlineScale.Scale = mainTargetScale
@@ -7089,11 +7346,37 @@ function WindowMethods:Notify(config)
 	return api
 end
 
+function WindowMethods:Close(instant)
+	if self._destroyed or self._closing then
+		return self
+	end
+	if self._closeBehavior == "Hide" then
+		self:SetVisible(false, instant)
+		return self
+	end
+
+	self._closing = true
+	self._destroyOnClose = true
+	if not self._visible or not self._animationsEnabled or instant == true then
+		self:SetVisible(false, true)
+		self:Destroy()
+		return self
+	end
+
+	self:SetVisible(false, false)
+	if not self._visibilityAnimating and not self._destroyed then
+		self:Destroy()
+	end
+	return self
+end
+
 function WindowMethods:Destroy()
 	if self._destroyed then
 		return
 	end
 	self._destroyed = true
+	self._closing = true
+	self._destroyOnClose = false
 
 	self._cameraMaid:Cleanup()
 	if self._modeMaid then
@@ -7115,6 +7398,16 @@ function WindowMethods:Destroy()
 		for remainingWindow in pairs(Library._windows) do
 			Library._lastWindow = remainingWindow
 			break
+		end
+	end
+
+	local sharedEnv = (type(getgenv) == "function" and getgenv()) or _G
+	local active = sharedEnv and sharedEnv.__SpotifyUI_ActiveInstance
+	if active and active.Window == self then
+		if Library._lastWindow then
+			active.Window = Library._lastWindow
+		else
+			sharedEnv.__SpotifyUI_ActiveInstance = nil
 		end
 	end
 end
@@ -7169,6 +7462,31 @@ function Library:CreateWindow(config)
 	self._windowCounter += 1
 
 	local parent = getPlayerGui(config.Parent)
+
+	-- Single-instance protection: close/destroy any previously running Spotify UI before creating a new one
+	if config.AllowMultiple ~= true then
+		local sharedEnv = (type(getgenv) == "function" and getgenv()) or _G
+		local previous = sharedEnv and sharedEnv.__SpotifyUI_ActiveInstance
+		if type(previous) == "table" then
+			sharedEnv.__SpotifyUI_ActiveInstance = nil
+			if type(previous.DestroyAll) == "function" then
+				pcall(previous.DestroyAll)
+			elseif type(previous.Destroy) == "function" then
+				pcall(previous.Destroy)
+			end
+		end
+		self:DestroyAll()
+		if parent then
+			for _, child in ipairs(parent:GetChildren()) do
+				if child:IsA("ScreenGui") and child:GetAttribute("SpotifyUI_Managed") == true then
+					pcall(function()
+						child:Destroy()
+					end)
+				end
+			end
+		end
+	end
+
 	local maid = Maid.new()
 	local cameraMaid = Maid.new()
 	local minScale = tonumber(config.MinScale) or 0.65
@@ -7216,6 +7534,7 @@ function Library:CreateWindow(config)
 		DisplayOrder = config.DisplayOrder or 50,
 		Parent = parent,
 	})
+	screenGui:SetAttribute("SpotifyUI_Managed", true)
 
 	-- Subtle 1px outer frame hairline separating the #000000 canvas from dark game backgrounds
 	local outline = create("Frame", {
@@ -8483,7 +8802,9 @@ function Library:CreateWindow(config)
 		_autoScale = config.AutoScale ~= false,
 		_maxAutoScale = math.max(tonumber(config.MaxAutoScale) or 1.2, 0.25),
 		_viewportMargin = tonumber(config.ViewportMargin) or 20,
-		_closeBehavior = config.CloseBehavior == "Destroy" and "Destroy" or "Hide",
+		_closeBehavior = config.CloseBehavior == "Hide" and "Hide" or "Destroy",
+		_closing = false,
+		_destroyOnClose = false,
 		_animationsEnabled = config.Animations ~= false,
 		_visible = false,
 		_minimized = config.Minimized == true,
@@ -8650,11 +8971,7 @@ function Library:CreateWindow(config)
 		window:SetSettingsPanelVisible(false)
 	end))
 	maid:Give(closeButton.MouseButton1Click:Connect(function()
-		if window._closeBehavior == "Destroy" then
-			window:Destroy()
-		else
-			window:SetVisible(false)
-		end
+		window:Close()
 	end))
 
 	-- Window Dragging (Topbar)
@@ -8871,6 +9188,21 @@ function Library:CreateWindow(config)
 
 	self._windows[window] = true
 	self._lastWindow = window
+	if config.AllowMultiple ~= true then
+		local sharedEnv = (type(getgenv) == "function" and getgenv()) or _G
+		if sharedEnv then
+			sharedEnv.__SpotifyUI_ActiveInstance = {
+				Library = self,
+				Window = window,
+				DestroyAll = function()
+					self:DestroyAll()
+				end,
+				Destroy = function()
+					window:Destroy()
+				end,
+			}
+		end
+	end
 	return window
 end
 
