@@ -12,7 +12,7 @@ A polished Roblox UI library written in Luau, crafted after Spotify's Encore Des
 
 ## Update logs
 
-### v3.0.0
+### v3.0.0 **ENCORE**
 
 #### Added
 
