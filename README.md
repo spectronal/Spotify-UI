@@ -19,6 +19,9 @@ A polished Roblox UI library written in Luau, crafted after Spotify's Encore Des
 - True **Spotify Encore Desktop** layout architecture: pure `#000000` outer canvas with `8px` gutters separating floating rounded `#121212` panels (Left Sidebar, Center Content, Docked Right Settings Panel) and a full-width topbar + bottom Now Playing bar.
 - Topbar circular **Home** button beside the centered `#1F1F1F` pill search bar.
 - Docked right-side **Settings** panel (inspired by Spotify's Now Playing view) that smoothly resizes the center panel on desktop widths and falls back to an overlay on compact widths — never covering topbar controls.
+- **Collapsible sections**: every named section header now has a chevron arrow (`chevron-down`) to smoothly collapse or expand its content (`Section:SetCollapsed`, `Section:ToggleCollapsed`, `Section:IsCollapsed`, plus `Collapsed`/`Collapsible` options), and search results auto-expand collapsed sections.
+- Automatic single-instance protection: re-executing the UI automatically destroys any previously running instance before opening the new one (configurable via `AllowMultiple = true`).
+- Clicking the window **X** button now plays the smooth close animation and automatically destroys the UI and all listeners (`CloseBehavior` defaults to `"Destroy"`, with `"Hide"` still supported if explicitly requested).
 - Built-in **Profile & Config Manager** tab pinned directly above **Settings** in the left sidebar: displays the player's Roblox avatar & identity, lets users create, save, overwrite, load, rename, and delete multiple named configs, and mark any config as **Autoload** for automatic restoration on startup.
 - Automatic state registration for `Toggle`, `Slider`, `Dropdown`, `Input`, and `KeybindPicker` components (with optional custom `Flag` and `IgnoreConfig` overrides), persistent JSON storage via executor filesystem APIs with seamless in-memory fallback, and public `Window` config APIs (`SaveConfig`, `LoadConfig`, `DeleteConfig`, `RenameConfig`, `SetAutoloadConfig`, `ClearAutoloadConfig`, `GetAutoloadConfig`, `ListConfigs`, `GetConfigManager`, `GetProfileTab`).
 - Built-in **Interface** controls inside Settings for `Keybind`, `Animations`, `ShowSearch`, `ShowNowPlaying`, `ShowSessionTimer`, `SessionTimerDuration`, and `Reset session timer`.
@@ -310,6 +313,8 @@ Options marked **In Settings** can be adjusted live by users inside the right-si
 | `ConfigFolder` | `string` | `SpotifyUI/<Title>` | Script | Folder path used to store saved JSON config profiles. |
 | `AutoLoad` | `boolean` | `true` | Script | Automatically loads the user's autoload config on startup. |
 | `NotifyAutoload` | `boolean` | `true` | Script | Shows a toast notification when an autoload config is applied. |
+| `CloseBehavior` | `string` | `"Destroy"` | Script | `"Destroy"` (smooth close animation then destroy) or `"Hide"`. |
+| `AllowMultiple` | `boolean` | `false` | Script | When `false`, re-executing closes the previous UI instance automatically. |
 | `Minimized` | `boolean` | `false` | Script | Starts in mini-player mode. |
 | `LoadLucide` | `boolean` | `true` | Script | Automatically loads `lucide-roblox`. |
 | `LucideUrl` | `string` | `Library.LucideUrl` | Script | Custom Lucide source URL. |
@@ -324,6 +329,16 @@ local Tab = Window:CreateTab({
 })
 
 local Section = Tab:CreateSection("Movement")
+-- Or with options:
+local Advanced = Tab:CreateSection({
+	Name = "Advanced",
+	Collapsed = true,
+	Collapsible = true,
+})
+
+Section:SetCollapsed(true)
+Section:ToggleCollapsed()
+print(Section:IsCollapsed())
 ```
 
 A string is also accepted:
