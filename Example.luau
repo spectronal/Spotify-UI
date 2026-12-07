@@ -1,4 +1,4 @@
--- Spotify UI Library Example
+-- Spotify UI Library v3.0.0 Example
 
 local Library =
 	loadstring(game:HttpGet("https://raw.githubusercontent.com/spectronal/Spotify-UI/refs/heads/main/Source.luau"))()
@@ -11,14 +11,14 @@ local Window = Library:CreateWindow({
 
 local Home = Window:CreateTab({
 	Name = "Home",
-	Icon = "pin",
+	Icon = "home",
 })
 
 local General = Home:CreateSection("General")
 
 General:CreateButton({
 	Text = "Show success notification",
-	Description = "Displays the redesigned notification toast.",
+	Description = "Displays the redesigned Encore notification toast.",
 	Callback = function()
 		Window:Notify({
 			Type = "Success",
@@ -31,7 +31,7 @@ General:CreateButton({
 
 General:CreateButton({
 	Text = "Show notification action",
-	Description = "Displays a warning with an action button.",
+	Description = "Displays a warning with a pill action button.",
 	Callback = function()
 		Window:Notify({
 			Type = "Warning",
@@ -47,7 +47,7 @@ General:CreateButton({
 
 General:CreateButton({
 	Text = "Show error notification",
-	Description = "Displays an error with an action button.",
+	Description = "Displays an error notification.",
 	Callback = function()
 		Window:Notify({
 			Type = "Error",
@@ -60,7 +60,7 @@ General:CreateButton({
 
 General:CreateButton({
 	Text = "Show info notification",
-	Description = "Displays an info message with an action button.",
+	Description = "Displays an informational notification.",
 	Callback = function()
 		Window:Notify({
 			Type = "Info",
@@ -94,11 +94,35 @@ General:CreateSlider({
 
 General:CreateDropdown({
 	Text = "Visual effects",
+	Description = "Select active post-processing layers.",
 	Options = { "Bloom", "Shadows", "Particles", "Reflections" },
 	Multi = true,
 	Default = { "Bloom", "Shadows" },
+	Refreshable = true,
+	RefreshCallback = function()
+		return { "Bloom", "Shadows", "Particles", "Reflections", "Motion blur" }
+	end,
 	Callback = function(selected)
 		print(table.concat(selected, ", "))
+	end,
+})
+
+General:CreateInput({
+	Text = "Playlist name",
+	Description = "Custom label shown in your profile.",
+	Placeholder = "Type a name...",
+	Callback = function(text)
+		print("Playlist:", text)
+	end,
+})
+
+General:CreateKeybindPicker({
+	Text = "Quick mute",
+	Description = "Mutes audio immediately when pressed.",
+	Default = Enum.KeyCode.M,
+	BindToWindow = false,
+	Pressed = function()
+		print("Quick mute triggered")
 	end,
 })
 
@@ -109,7 +133,7 @@ local About = Window:CreateTab({
 
 About:CreateParagraph({
 	Title = "Spotify UI Library",
-	Content = "A responsive Roblox UI library with Lucide icons, native search, loading animation, notifications, Settings panel, and mini player.",
+	Content = "A responsive Roblox UI library crafted after Spotify's Encore Desktop design system, with Lucide icons, native search, loading screen, notifications, docked Settings panel, and mini player.",
 })
 
 About:CreateLabel({
