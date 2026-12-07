@@ -12,13 +12,15 @@ A polished Roblox UI library written in Luau, crafted after Spotify's Encore Des
 
 ## Update logs
 
-### v3.0.0 **ENCORE**
+### v3.0.0
 
 #### Added
 
 - True **Spotify Encore Desktop** layout architecture: pure `#000000` outer canvas with `8px` gutters separating floating rounded `#121212` panels (Left Sidebar, Center Content, Docked Right Settings Panel) and a full-width topbar + bottom Now Playing bar.
 - Topbar circular **Home** button beside the centered `#1F1F1F` pill search bar.
 - Docked right-side **Settings** panel (inspired by Spotify's Now Playing view) that smoothly resizes the center panel on desktop widths and falls back to an overlay on compact widths — never covering topbar controls.
+- Built-in **Profile & Config Manager** tab pinned directly above **Settings** in the left sidebar: displays the player's Roblox avatar & identity, lets users create, save, overwrite, load, rename, and delete multiple named configs, and mark any config as **Autoload** for automatic restoration on startup.
+- Automatic state registration for `Toggle`, `Slider`, `Dropdown`, `Input`, and `KeybindPicker` components (with optional custom `Flag` and `IgnoreConfig` overrides), persistent JSON storage via executor filesystem APIs with seamless in-memory fallback, and public `Window` config APIs (`SaveConfig`, `LoadConfig`, `DeleteConfig`, `RenameConfig`, `SetAutoloadConfig`, `ClearAutoloadConfig`, `GetAutoloadConfig`, `ListConfigs`, `GetConfigManager`, `GetProfileTab`).
 - Built-in **Interface** controls inside Settings for `Keybind`, `Animations`, `ShowSearch`, `ShowNowPlaying`, `ShowSessionTimer`, `SessionTimerDuration`, and `Reset session timer`.
 - New window methods: `Window:SetAnimationsEnabled(enabled)`, `Window:AreAnimationsEnabled()`, `Window:SetSessionTimerDuration(secondsOrFalse)`, and `Window:GetSessionTimerDuration()`.
 - Bottom-right utility button in the Now Playing bar to toggle the docked Settings panel with an active green indicator dot.
@@ -37,7 +39,7 @@ A polished Roblox UI library written in Luau, crafted after Spotify's Encore Des
 
 #### Fixed
 
-- **Atomic window close/open animation**: replaced nested `CanvasGroup` tab pages with plain `Frame`s so `Main.GroupTransparency` fades every child component together in 100% lockstep.
+- **Atomic window, loading, mini player, and notification fade animations**: switched `ScreenGui.ZIndexBehavior` to `Sibling` (required by Roblox `CanvasGroup` compositing) and replaced nested `CanvasGroup` tab pages with plain `Frame`s so `GroupTransparency` smoothly fades every component in 100% lockstep.
 - **UICorner corner-bleed fix**: `Topbar` and `NowPlaying` are now transparent over `Main`'s rounded `#000000` canvas, and `AmbientWash` + artwork thumbnails apply matching `UICorner`s so no square corners poke past rounded edges.
 - Fixed duplicate icons on bottom scale buttons.
 - Fixed `Quick mute` / inline keycap label centering inside compact keycaps.
@@ -125,6 +127,7 @@ A polished Roblox UI library written in Luau, crafted after Spotify's Encore Des
 - Responsive viewport scaling (`AutoScale`) with muted `- 100% +` scale utility controls (click `%` to reset to `100%`).
 - Sidebar tabs, borderless sections, buttons, toggles, sliders, single/multi-select & async-refreshable dropdowns, inputs, labels, paragraphs, and compact keybind pickers.
 - Topbar circular Home button + centered pill search bar powered by a first-class `SearchController`.
+- Built-in **Profile & Config Manager** tab above Settings for saving, loading, renaming, deleting, and autoloading multiple named UI configs.
 - Docked right-side **Settings** panel (Now Playing view) with experience artwork and built-in interface controls.
 - Compact `#181818` draggable **Mini Player** anchored in the bottom-right corner with Scale-based viewport persistence.
 - Bottom **Now Playing** bar with experience metadata and live session timeline.
@@ -304,6 +307,9 @@ Options marked **In Settings** can be adjusted live by users inside the right-si
 | `ShowNowPlaying` | `boolean` | `true` | In Settings | Shows the bottom Now Playing bar. |
 | `ShowSessionTimer` | `boolean` | `true` | In Settings | Shows the session timeline. |
 | `SessionTimerDuration` | `number/false` | `3600` | In Settings | Visual timeline duration (`false` for no limit). |
+| `ConfigFolder` | `string` | `SpotifyUI/<Title>` | Script | Folder path used to store saved JSON config profiles. |
+| `AutoLoad` | `boolean` | `true` | Script | Automatically loads the user's autoload config on startup. |
+| `NotifyAutoload` | `boolean` | `true` | Script | Shows a toast notification when an autoload config is applied. |
 | `Minimized` | `boolean` | `false` | Script | Starts in mini-player mode. |
 | `LoadLucide` | `boolean` | `true` | Script | Automatically loads `lucide-roblox`. |
 | `LucideUrl` | `string` | `Library.LucideUrl` | Script | Custom Lucide source URL. |
@@ -461,6 +467,43 @@ Search:SetQuery("effects")
 ```
 
 Every component accepts optional custom search keywords via `SearchKeywords = { "fps", "graphics" }`.
+
+## Profile & Config Manager
+
+Every window includes a built-in **Profile** button directly above **Settings** in the left sidebar. All stateful components (`Toggle`, `Slider`, `Dropdown`, `Input`, `KeybindPicker`) are registered automatically so players can save, load, overwrite, rename, delete, and autoload multiple named configs without extra boilerplate.
+
+You can also customize component keys or exclude specific controls:
+
+```lua
+General:CreateSlider({
+	Text = "Volume",
+	Flag = "Audio/Volume", -- optional custom config key
+	Min = 0,
+	Max = 100,
+	Default = 70,
+})
+
+General:CreateInput({
+	Text = "Temporary search note",
+	IgnoreConfig = true, -- excluded from saved configs
+})
+```
+
+Programmatic config APIs:
+
+```lua
+Window:SaveConfig("Legit")
+Window:LoadConfig("Legit")
+Window:RenameConfig("Legit", "Main")
+Window:SetAutoloadConfig("Main")
+print(Window:GetAutoloadConfig()) -- "Main"
+Window:ClearAutoloadConfig()
+Window:DeleteConfig("Main")
+
+local configs = Window:ListConfigs()
+local manager = Window:GetConfigManager()
+local profileTab = Window:GetProfileTab()
+```
 
 ## Settings panel
 
