@@ -1,6 +1,6 @@
--- Source Spotify Library 2.2.0
+-- Source Spotify Library 3.0.0
+-- Authentic Spotify Encore Desktop Design System
 -- MIT License
-
 -- Copyright (c) 2026 spectronal
 
 local Players = game:GetService("Players")
@@ -11,66 +11,99 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Library = {
-	Version = "2.2.0",
+	Version = "3.0.0",
 	_windows = {},
 	_windowCounter = 0,
 }
 
+-- Authentic Spotify Encore Dark Palette
+-- All legacy Theme keys are preserved for full backward compatibility.
 local Theme = {
-	Background = Color3.fromRGB(15, 15, 15),
-	BackgroundAlt = Color3.fromRGB(18, 18, 18),
-	Sidebar = Color3.fromRGB(22, 22, 22),
-	Panel = Color3.fromRGB(25, 25, 25),
-	PanelAlt = Color3.fromRGB(21, 21, 21),
-	Card = Color3.fromRGB(31, 31, 31),
-	CardHover = Color3.fromRGB(39, 39, 39),
-	CardPressed = Color3.fromRGB(34, 34, 34),
+	Background = Color3.fromRGB(0, 0, 0),
+	BackgroundAlt = Color3.fromRGB(10, 10, 10),
+	Sidebar = Color3.fromRGB(18, 18, 18),
+	Panel = Color3.fromRGB(18, 18, 18),
+	PanelAlt = Color3.fromRGB(24, 24, 24),
+	Card = Color3.fromRGB(26, 26, 26),
+	CardHover = Color3.fromRGB(35, 35, 35),
+	CardPressed = Color3.fromRGB(44, 44, 44),
 	Input = Color3.fromRGB(36, 36, 36),
-	InputHover = Color3.fromRGB(42, 42, 42),
+	InputHover = Color3.fromRGB(44, 44, 44),
+	Popover = Color3.fromRGB(40, 40, 40),
+	PopoverHover = Color3.fromRGB(62, 62, 62),
 	Accent = Color3.fromRGB(29, 185, 84),
 	AccentHover = Color3.fromRGB(30, 215, 96),
-	AccentSoft = Color3.fromRGB(23, 122, 59),
+	AccentSoft = Color3.fromRGB(22, 66, 39),
 	Text = Color3.fromRGB(255, 255, 255),
 	Subtext = Color3.fromRGB(179, 179, 179),
-	Muted = Color3.fromRGB(126, 126, 126),
-	Stroke = Color3.fromRGB(67, 67, 67),
-	Outline = Color3.fromRGB(72, 72, 72),
-	Divider = Color3.fromRGB(54, 54, 54),
-	Selected = Color3.fromRGB(38, 38, 38),
-	Track = Color3.fromRGB(78, 78, 78),
+	Muted = Color3.fromRGB(114, 114, 114),
+	Stroke = Color3.fromRGB(48, 48, 48),
+	Outline = Color3.fromRGB(42, 42, 42),
+	Divider = Color3.fromRGB(40, 40, 40),
+	Selected = Color3.fromRGB(35, 35, 35),
+	Track = Color3.fromRGB(77, 77, 77),
+	ToggleOff = Color3.fromRGB(83, 83, 83),
+	ToggleOffHover = Color3.fromRGB(106, 106, 106),
 	Shadow = Color3.fromRGB(0, 0, 0),
-	Danger = Color3.fromRGB(232, 72, 85),
-	Info = Color3.fromRGB(73, 148, 255),
-	Warning = Color3.fromRGB(245, 166, 35),
+	Danger = Color3.fromRGB(233, 20, 41),
+	Info = Color3.fromRGB(46, 119, 208),
+	Warning = Color3.fromRGB(255, 164, 43),
 }
 
-local TWEEN_INFO = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FAST_TWEEN_INFO = TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local POP_TWEEN_INFO = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-local FADE_TWEEN_INFO = TweenInfo.new(0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+-- Refined motion curves (crisp Encore feel, no cartoonish overshoot)
+local TWEEN_INFO = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local FAST_TWEEN_INFO = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local POP_TWEEN_INFO = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local FADE_TWEEN_INFO = TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+local CLOSE_TWEEN_INFO = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
-local TOPBAR_HEIGHT = 66
-local NOW_PLAYING_HEIGHT = 108
-local NOW_PLAYING_COMPACT_HEIGHT = 86
-local SIDEBAR_HEADER_HEIGHT = 88
-local SETTINGS_AREA_HEIGHT = 72
-local WINDOW_CORNER_RADIUS = 16
-local PANEL_CORNER_RADIUS = 12
-local CARD_CORNER_RADIUS = 10
-local CONTROL_CORNER_RADIUS = 8
-local WINDOW_OUTLINE_TRANSPARENCY = 0.48
-local WINDOW_SHADOW_TRANSPARENCY = 0.78
-local MINI_PLAYER_SIZE = Vector2.new(300, 156)
+-- Library owner recognition (unlocks owner-only Loading configuration in Settings)
+local OWNER_USER_IDS = {
+	[1110615128] = true,
+}
+local OWNER_NAMES = {
+	spectronal = true,
+	spectronal7 = true,
+}
+
+local function isOwnerPlayer()
+	local localPlayer = Players.LocalPlayer
+	if not localPlayer then
+		return false
+	end
+	if OWNER_USER_IDS[localPlayer.UserId] then
+		return true
+	end
+	if OWNER_NAMES[string.lower(localPlayer.Name or "")] then
+		return true
+	end
+	if OWNER_NAMES[string.lower(localPlayer.DisplayName or "")] then
+		return true
+	end
+	return false
+end
+
+-- Locked layout & radius tokens
+local GUTTER = 8
+local TOPBAR_HEIGHT = 54
+local NOW_PLAYING_HEIGHT = 76
+local NOW_PLAYING_COMPACT_HEIGHT = 64
+local RADIUS_SM = 4
+local RADIUS_MD = 8
+local RADIUS_LG = 12
+local RADIUS_PILL = 999
+
+local WINDOW_OUTLINE_TRANSPARENCY = 0.18
+local MINI_PLAYER_SIZE = Vector2.new(316, 94)
 local MINI_PLAYER_MARGIN = 16
-local SETTINGS_PANEL_MIN_WIDTH = 318
-local SETTINGS_PANEL_MAX_WIDTH = 382
-local SEARCH_BAR_HEIGHT = 38
-local SEARCH_RESULTS_MAX_HEIGHT = 250
+local SETTINGS_PANEL_MIN_WIDTH = 256
+local SETTINGS_PANEL_MAX_WIDTH = 296
+local SEARCH_BAR_HEIGHT = 36
+local SEARCH_RESULTS_MAX_HEIGHT = 264
 local DEFAULT_SEARCH_RESULTS = 6
-local NOTIFICATION_WIDTH = 360
-local NOTIFICATION_CORNER_RADIUS = 14
-local LOADING_CARD_WIDTH = 430
-local LOADING_CARD_HEIGHT = 214
+local NOTIFICATION_WIDTH = 344
+local LOADING_CARD_WIDTH = 364
+local LOADING_CARD_HEIGHT = 158
 local DEFAULT_LOADING_DURATION = 1.8
 
 local DEFAULT_LOADING_STAGES = {
@@ -84,8 +117,8 @@ local DEFAULT_LOADING_STAGES = {
 local LUCIDE_SOURCE_URL = "https://raw.githubusercontent.com/spectronal/Spotify-UI/refs/heads/main/Libs/Lucide.luau"
 
 local DEFAULT_TAB_ICONS = {
-	home = "house",
-	main = "house",
+	home = "home",
+	main = "home",
 	about = "info",
 	player = "play",
 	music = "music-2",
@@ -93,6 +126,7 @@ local DEFAULT_TAB_ICONS = {
 }
 
 local ICON_ALIASES = {
+	house = "home",
 	close = "x",
 	clear = "x",
 	minimize = "minus",
@@ -113,6 +147,7 @@ local ICON_ALIASES = {
 }
 
 local ICON_FALLBACKS = {
+	["home"] = "⌂",
 	["house"] = "⌂",
 	["info"] = "i",
 	["play"] = "▶",
@@ -132,32 +167,34 @@ local ICON_FALLBACKS = {
 	["circle-x"] = "×",
 	["loader-circle"] = "◌",
 	["refresh-cw"] = "↻",
+	["panel-right"] = "◫",
+	["disc-3"] = "◉",
 }
 
 local NOTIFICATION_STYLES = {
 	Success = {
 		Title = "Success",
 		Icon = "circle-check",
-		Color = Theme.Accent,
-		SoftColor = Color3.fromRGB(19, 72, 39),
+		Color = Theme.AccentHover,
+		SoftColor = Color3.fromRGB(22, 54, 34),
 	},
 	Info = {
 		Title = "Information",
 		Icon = "info",
 		Color = Theme.Info,
-		SoftColor = Color3.fromRGB(25, 52, 84),
+		SoftColor = Color3.fromRGB(24, 46, 74),
 	},
 	Warning = {
 		Title = "Warning",
 		Icon = "triangle-alert",
 		Color = Theme.Warning,
-		SoftColor = Color3.fromRGB(79, 57, 21),
+		SoftColor = Color3.fromRGB(68, 49, 20),
 	},
 	Error = {
 		Title = "Error",
 		Icon = "circle-x",
 		Color = Theme.Danger,
-		SoftColor = Color3.fromRGB(79, 29, 36),
+		SoftColor = Color3.fromRGB(68, 22, 29),
 	},
 }
 
@@ -215,9 +252,6 @@ local function loadLucideLibrary(sourceUrl)
 
 	local ok, result = pcall(function()
 		assert(type(loadstring) == "function", "loadstring is unavailable")
-
-		-- This intentionally mirrors the user's requested loader. The returned
-		-- value is the lucide-roblox library documented by latte-soft.
 		local lucide = loadstring(game:HttpGet(LucideState.SourceUrl))()
 		assert(isLucideLibrary(lucide), "The loaded source is not a compatible lucide-roblox library")
 		return lucide
@@ -244,12 +278,10 @@ local function getRequestedIconSize(size)
 	if typeof(size) ~= "UDim2" then
 		return 24
 	end
-
 	local largestOffset = math.max(math.abs(size.X.Offset), math.abs(size.Y.Offset))
 	if largestOffset <= 0 then
 		return 24
 	end
-
 	return math.max(1, math.floor(largestOffset + 0.5))
 end
 
@@ -257,11 +289,9 @@ local function getDirectIconImage(iconName)
 	if type(iconName) == "number" then
 		return "rbxassetid://" .. tostring(iconName)
 	end
-
 	if type(iconName) ~= "string" then
 		return nil
 	end
-
 	if
 		string.match(iconName, "^rbxasset")
 		or string.match(iconName, "^rbxthumb")
@@ -269,7 +299,6 @@ local function getDirectIconImage(iconName)
 	then
 		return iconName
 	end
-
 	return nil
 end
 
@@ -288,8 +317,6 @@ local function getLucideAsset(iconName, iconSize)
 		return cached, normalizedName
 	end
 
-	-- lucide-roblox documents GetAsset as a dot function:
-	-- Lucide.GetAsset(iconName, iconSize)
 	local ok, asset = pcall(lucide.GetAsset, normalizedName, requestedSize)
 	if not ok or type(asset) ~= "table" then
 		return nil, normalizedName
@@ -360,7 +387,6 @@ function Maid:Give(taskItem)
 		cleanupTask(taskItem)
 		return nil
 	end
-
 	self._nextId += 1
 	self._tasks[self._nextId] = taskItem
 	return self._nextId
@@ -376,7 +402,6 @@ function Maid:Remove(taskId)
 	if taskId == nil then
 		return
 	end
-
 	local taskItem = self._tasks[taskId]
 	self._tasks[taskId] = nil
 	cleanupTask(taskItem)
@@ -418,46 +443,18 @@ end
 
 local function addCorner(parent, radius)
 	return create("UICorner", {
-		CornerRadius = UDim.new(0, radius or 8),
+		CornerRadius = UDim.new(0, radius or RADIUS_MD),
 		Parent = parent,
 	})
 end
 
-local function addStroke(parent, color, transparency, _thickness)
-	-- Every library stroke uses a 2 px thickness for visual consistency.
+local function addStroke(parent, color, transparency, thickness)
 	return create("UIStroke", {
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = color or Theme.Stroke,
-		Transparency = transparency == nil and 0.45 or transparency,
-		Thickness = 2,
+		Transparency = transparency == nil and 0.5 or transparency,
+		Thickness = thickness or 1,
 		LineJoinMode = Enum.LineJoinMode.Round,
-		Parent = parent,
-	})
-end
-
-local function addInsetStroke(parent, radius, color, transparency, inset, zIndex)
-	local borderInset = math.max(math.floor(tonumber(inset) or 1), 1)
-	local borderFrame = create("Frame", {
-		Name = "InsetBorder",
-		Position = UDim2.fromOffset(borderInset, borderInset),
-		Size = UDim2.new(1, -borderInset * 2, 1, -borderInset * 2),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Active = false,
-		ZIndex = zIndex or (parent.ZIndex + 1),
-		Parent = parent,
-	})
-	addCorner(borderFrame, math.max((radius or 8) - borderInset, 1))
-	return addStroke(borderFrame, color, transparency, 2), borderFrame
-end
-
-local function addGradient(parent, startColor, endColor, rotation)
-	return create("UIGradient", {
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, startColor),
-			ColorSequenceKeypoint.new(1, endColor),
-		}),
-		Rotation = rotation or 90,
 		Parent = parent,
 	})
 end
@@ -536,14 +533,14 @@ end
 
 local function getKeyCodeDisplayName(keyCode)
 	if keyCode == nil or keyCode == Enum.KeyCode.Unknown then
-		return "No key"
+		return "None"
 	end
 
 	local ok, displayName = pcall(function()
 		return UserInputService:GetStringForKeyCode(keyCode)
 	end)
 
-	if ok and type(displayName) == "string" and displayName ~= "" then
+	if ok and type(displayName) == "string" and displayName ~= "" and #displayName <= 12 then
 		return displayName
 	end
 
@@ -597,74 +594,6 @@ local function attachComponentLifecycle(api, maid, root, beforeDestroy)
 	return api
 end
 
-local function bindHover(button, maid, normalColor, hoverColor)
-	maid:Give(button.MouseEnter:Connect(function()
-		playTween(button, FAST_TWEEN_INFO, { BackgroundColor3 = hoverColor })
-	end))
-
-	maid:Give(button.MouseLeave:Connect(function()
-		playTween(button, FAST_TWEEN_INFO, { BackgroundColor3 = normalColor })
-	end))
-end
-
-local function bindInteractiveSurface(hitbox, maid, surface, stroke, scale, options)
-	options = options or {}
-	local normalColor = options.NormalColor or Theme.Card
-	local hoverColor = options.HoverColor or Theme.CardHover
-	local pressedColor = options.PressedColor or Theme.CardPressed
-	local normalStrokeColor = options.StrokeColor or Theme.Stroke
-	local hoverStrokeColor = options.HoverStrokeColor or Theme.AccentSoft
-	local normalStrokeTransparency = options.StrokeTransparency == nil and 0.78 or options.StrokeTransparency
-	local hoverStrokeTransparency = options.HoverStrokeTransparency == nil and 0.42 or options.HoverStrokeTransparency
-	local hovered = false
-	local pressed = false
-
-	local function render()
-		local targetColor = pressed and pressedColor or (hovered and hoverColor or normalColor)
-		playTween(surface, FAST_TWEEN_INFO, { BackgroundColor3 = targetColor })
-
-		if stroke then
-			playTween(stroke, FAST_TWEEN_INFO, {
-				Color = hovered and hoverStrokeColor or normalStrokeColor,
-				Transparency = hovered and hoverStrokeTransparency or normalStrokeTransparency,
-			})
-		end
-
-		if scale then
-			playTween(scale, FAST_TWEEN_INFO, {
-				Scale = pressed and 0.992 or 1,
-			})
-		end
-	end
-
-	maid:Give(hitbox.MouseEnter:Connect(function()
-		hovered = true
-		render()
-	end))
-
-	maid:Give(hitbox.MouseLeave:Connect(function()
-		hovered = false
-		pressed = false
-		render()
-	end))
-
-	maid:Give(hitbox.MouseButton1Down:Connect(function()
-		pressed = true
-		render()
-	end))
-
-	maid:Give(hitbox.MouseButton1Up:Connect(function()
-		pressed = false
-		render()
-	end))
-
-	return function()
-		hovered = false
-		pressed = false
-		render()
-	end
-end
-
 local function makeTextLabel(parent, properties)
 	properties = properties or {}
 	properties.Parent = parent
@@ -673,7 +602,7 @@ local function makeTextLabel(parent, properties)
 	properties.BorderSizePixel = 0
 	properties.Font = properties.Font or Enum.Font.Gotham
 	properties.TextColor3 = properties.TextColor3 or Theme.Text
-	properties.TextSize = properties.TextSize or 14
+	properties.TextSize = properties.TextSize or 13
 	return create("TextLabel", properties)
 end
 
@@ -684,7 +613,7 @@ local function makeTextButton(parent, properties)
 	properties.BorderSizePixel = 0
 	properties.Font = properties.Font or Enum.Font.GothamMedium
 	properties.TextColor3 = properties.TextColor3 or Theme.Text
-	properties.TextSize = properties.TextSize or 14
+	properties.TextSize = properties.TextSize or 13
 	return create("TextButton", properties)
 end
 
@@ -768,18 +697,6 @@ local function setIconColor(icon, color, tweenInfo)
 	return nil
 end
 
-local function setIconTransparency(icon, transparency, tweenInfo)
-	if not icon then
-		return nil
-	end
-	local property = icon:IsA("ImageLabel") and "ImageTransparency" or "TextTransparency"
-	if tweenInfo then
-		return playTween(icon, tweenInfo, { [property] = transparency })
-	end
-	icon[property] = transparency
-	return nil
-end
-
 local function formatNumber(value, increment)
 	local decimals = 0
 	local incrementText = tostring(increment)
@@ -794,7 +711,6 @@ local function getPlayerGui(parentOverride)
 	if parentOverride then
 		return parentOverride
 	end
-
 	local localPlayer = Players.LocalPlayer
 	assert(localPlayer, "[SpotifyUI] The library must be created from a LocalScript.")
 	return localPlayer:WaitForChild("PlayerGui")
@@ -820,23 +736,131 @@ local function createComponentMaid(window, owner)
 	return componentMaid
 end
 
-local function createBaseRow(section, height)
+-- Spotify Encore borderless hover row (transparent at rest, smooth #232323 hover)
+local function createEncoreRow(section, height)
 	local row = create("Frame", {
 		Name = "Component",
-		Size = UDim2.new(1, 0, 0, height),
-		BackgroundColor3 = Theme.Card,
+		Size = height and UDim2.new(1, 0, 0, height) or UDim2.new(1, 0, 0, 0),
+		AutomaticSize = height and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.CardHover,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 8,
 		Parent = section._content,
 	})
-	addCorner(row, CARD_CORNER_RADIUS)
-	local stroke = addStroke(row, Theme.Stroke, 0.78, 1)
-	local scale = create("UIScale", {
-		Scale = 1,
-		Parent = row,
-	})
-	addGradient(row, Color3.fromRGB(33, 33, 33), Color3.fromRGB(28, 28, 28), 90)
-	return row, stroke, scale
+	addCorner(row, RADIUS_MD)
+	row:SetAttribute("RestTransparency", 1)
+	row:SetAttribute("RestColor", Theme.CardHover)
+	return row
+end
+
+local function bindRowHover(hitbox, maid, surface, options)
+	options = options or {}
+	local restTransparency = options.RestTransparency == nil and 1 or options.RestTransparency
+	local hoverTransparency = options.HoverTransparency == nil and 0 or options.HoverTransparency
+	local pressedTransparency = options.PressedTransparency == nil and 0 or options.PressedTransparency
+	local hoverColor = options.HoverColor or Theme.CardHover
+	local pressedColor = options.PressedColor or Theme.CardPressed
+	local hovered = false
+	local pressed = false
+
+	local function render()
+		if pressed then
+			playTween(surface, FAST_TWEEN_INFO, {
+				BackgroundColor3 = pressedColor,
+				BackgroundTransparency = pressedTransparency,
+			})
+		elseif hovered then
+			playTween(surface, FAST_TWEEN_INFO, {
+				BackgroundColor3 = hoverColor,
+				BackgroundTransparency = hoverTransparency,
+			})
+		else
+			playTween(surface, FAST_TWEEN_INFO, {
+				BackgroundColor3 = hoverColor,
+				BackgroundTransparency = restTransparency,
+			})
+		end
+	end
+
+	maid:Give(hitbox.MouseEnter:Connect(function()
+		hovered = true
+		render()
+	end))
+	maid:Give(hitbox.MouseLeave:Connect(function()
+		hovered = false
+		pressed = false
+		render()
+	end))
+	if hitbox:IsA("GuiButton") then
+		maid:Give(hitbox.MouseButton1Down:Connect(function()
+			pressed = true
+			render()
+		end))
+		maid:Give(hitbox.MouseButton1Up:Connect(function()
+			pressed = false
+			render()
+		end))
+	end
+end
+
+local function bindIconButton(button, maid, icon, options)
+	options = options or {}
+	local normalBg = options.NormalBg or Theme.CardHover
+	local normalBgTr = options.NormalBgTransparency == nil and 1 or options.NormalBgTransparency
+	local hoverBg = options.HoverBg or Theme.CardHover
+	local hoverBgTr = options.HoverBgTransparency == nil and 0 or options.HoverBgTransparency
+	local pressedBg = options.PressedBg or Theme.CardPressed
+	local normalIcon = options.NormalIcon or Theme.Subtext
+	local hoverIcon = options.HoverIcon or Theme.Text
+	local hovered = false
+	local pressed = false
+
+	local function render()
+		if pressed then
+			playTween(button, FAST_TWEEN_INFO, {
+				BackgroundColor3 = pressedBg,
+				BackgroundTransparency = hoverBgTr,
+			})
+			if icon then
+				setIconColor(icon, hoverIcon, FAST_TWEEN_INFO)
+			end
+		elseif hovered then
+			playTween(button, FAST_TWEEN_INFO, {
+				BackgroundColor3 = hoverBg,
+				BackgroundTransparency = hoverBgTr,
+			})
+			if icon then
+				setIconColor(icon, hoverIcon, FAST_TWEEN_INFO)
+			end
+		else
+			playTween(button, FAST_TWEEN_INFO, {
+				BackgroundColor3 = normalBg,
+				BackgroundTransparency = normalBgTr,
+			})
+			if icon then
+				setIconColor(icon, normalIcon, FAST_TWEEN_INFO)
+			end
+		end
+	end
+
+	maid:Give(button.MouseEnter:Connect(function()
+		hovered = true
+		render()
+	end))
+	maid:Give(button.MouseLeave:Connect(function()
+		hovered = false
+		pressed = false
+		render()
+	end))
+	maid:Give(button.MouseButton1Down:Connect(function()
+		pressed = true
+		render()
+	end))
+	maid:Give(button.MouseButton1Up:Connect(function()
+		pressed = false
+		render()
+	end))
 end
 
 local function registerComponentSearch(section, maid, root, metadata)
@@ -897,75 +921,118 @@ function SectionMethods:CreateButton(config)
 	)
 	config = normalizeConfig(config, "Text")
 	local maid = createComponentMaid(self._window, self)
-	local row, stroke, rowScale = createBaseRow(self, config.Description and 66 or 52)
+	local hasDesc = config.Description ~= nil and tostring(config.Description) ~= ""
+	local row = createEncoreRow(self, if hasDesc then nil else 44)
 
 	local button = makeTextButton(row, {
 		Name = "Button",
-		Size = UDim2.fromScale(1, 1),
+		Size = hasDesc and UDim2.new(1, 0, 0, 0) or UDim2.fromScale(1, 1),
+		AutomaticSize = hasDesc and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
 		BackgroundTransparency = 1,
 		Text = "",
 		ZIndex = 9,
 	})
 
-	local title = makeTextLabel(button, {
-		Name = "Title",
-		Position = UDim2.fromOffset(16, config.Description and 10 or 0),
-		Size = config.Description and UDim2.new(1, -60, 0, 22) or UDim2.new(1, -60, 1, 0),
-		Font = Enum.Font.GothamMedium,
-		Text = config.Text or "Button",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 14,
-		ZIndex = 10,
-	})
-
-	if config.Description then
-		makeTextLabel(button, {
-			Position = UDim2.fromOffset(16, 33),
-			Size = UDim2.new(1, -60, 0, 18),
+	local title
+	if hasDesc then
+		create("UIPadding", {
+			PaddingTop = UDim.new(0, 9),
+			PaddingBottom = UDim.new(0, 9),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 12),
+			Parent = button,
+		})
+		local textColumn = create("Frame", {
+			Name = "TextColumn",
+			Size = UDim2.new(1, -30, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 10,
+			Parent = button,
+		})
+		create("UIListLayout", {
+			Padding = UDim.new(0, 2),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = textColumn,
+		})
+		title = makeTextLabel(textColumn, {
+			Name = "Title",
+			Size = UDim2.new(1, 0, 0, 20),
+			Font = Enum.Font.GothamMedium,
+			Text = config.Text or "Button",
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 14,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			LayoutOrder = 1,
+			ZIndex = 10,
+		})
+		makeTextLabel(textColumn, {
+			Name = "Description",
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Font = Enum.Font.Gotham,
 			Text = tostring(config.Description),
 			TextColor3 = Theme.Subtext,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
 			TextSize = 12,
+			TextWrapped = true,
+			LayoutOrder = 2,
+			ZIndex = 10,
+		})
+	else
+		title = makeTextLabel(button, {
+			Name = "Title",
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -48, 1, 0),
+			Font = Enum.Font.GothamMedium,
+			Text = config.Text or "Button",
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 14,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 10,
 		})
 	end
 
-	local arrow = makeIcon(button, {
+	local arrow = makeIcon(row, {
 		Icon = "chevron-right",
-		Position = UDim2.new(1, -39, 0.5, -9),
-		Size = UDim2.fromOffset(18, 18),
-		Color = Theme.Subtext,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(16, 16),
+		Color = Theme.Muted,
 		ZIndex = 10,
 	})
 
-	bindInteractiveSurface(button, maid, row, stroke, rowScale)
+	bindRowHover(button, maid, row)
 
 	maid:Give(button.MouseEnter:Connect(function()
 		playTween(arrow, FAST_TWEEN_INFO, {
-			Position = UDim2.new(1, -35, 0.5, -9),
+			Position = UDim2.new(1, -11, 0.5, 0),
 		})
 		setIconColor(arrow, Theme.Text, FAST_TWEEN_INFO)
 	end))
 	maid:Give(button.MouseLeave:Connect(function()
 		playTween(arrow, FAST_TWEEN_INFO, {
-			Position = UDim2.new(1, -39, 0.5, -9),
+			Position = UDim2.new(1, -14, 0.5, 0),
 		})
-		setIconColor(arrow, Theme.Subtext, FAST_TWEEN_INFO)
+		setIconColor(arrow, Theme.Muted, FAST_TWEEN_INFO)
 	end))
 
 	maid:Give(button.MouseButton1Click:Connect(function()
 		local flash = create("Frame", {
 			Name = "ClickFlash",
 			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Theme.Accent,
-			BackgroundTransparency = 0.86,
+			BackgroundColor3 = Theme.Text,
+			BackgroundTransparency = 0.9,
 			BorderSizePixel = 0,
 			ZIndex = 9,
 			Parent = row,
 		})
-		addCorner(flash, CARD_CORNER_RADIUS)
-		local flashTween = playTween(flash, TWEEN_INFO, {
+		addCorner(flash, RADIUS_MD)
+		local flashTween = playTween(flash, FADE_TWEEN_INFO, {
 			BackgroundTransparency = 1,
 		})
 		local completedTaskId
@@ -1005,100 +1072,124 @@ function SectionMethods:CreateToggle(config)
 	)
 	config = normalizeConfig(config, "Text")
 	local maid = createComponentMaid(self._window, self)
-	local row, stroke, rowScale = createBaseRow(self, config.Description and 66 or 54)
+	local hasDesc = config.Description ~= nil and tostring(config.Description) ~= ""
+	local row = createEncoreRow(self, if hasDesc then nil else 44)
 	local value = config.Default == true
+	local rowHovered = false
 
 	local button = makeTextButton(row, {
-		Size = UDim2.fromScale(1, 1),
+		Name = "ToggleHitbox",
+		Size = hasDesc and UDim2.new(1, 0, 0, 0) or UDim2.fromScale(1, 1),
+		AutomaticSize = hasDesc and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
 		BackgroundTransparency = 1,
 		Text = "",
 		ZIndex = 9,
 	})
 
-	makeTextLabel(row, {
-		Position = UDim2.fromOffset(16, config.Description and 9 or 0),
-		Size = config.Description and UDim2.new(1, -96, 0, 22) or UDim2.new(1, -96, 1, 0),
-		Font = Enum.Font.GothamMedium,
-		Text = config.Text or "Toggle",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 14,
-		ZIndex = 10,
-	})
-
-	if config.Description then
-		makeTextLabel(row, {
-			Position = UDim2.fromOffset(16, 32),
-			Size = UDim2.new(1, -96, 0, 18),
+	if hasDesc then
+		create("UIPadding", {
+			PaddingTop = UDim.new(0, 9),
+			PaddingBottom = UDim.new(0, 9),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 12),
+			Parent = button,
+		})
+		local textColumn = create("Frame", {
+			Name = "TextColumn",
+			Size = UDim2.new(1, -58, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 10,
+			Parent = button,
+		})
+		create("UIListLayout", {
+			Padding = UDim.new(0, 2),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = textColumn,
+		})
+		makeTextLabel(textColumn, {
+			Name = "Title",
+			Size = UDim2.new(1, 0, 0, 20),
+			Font = Enum.Font.GothamMedium,
+			Text = config.Text or "Toggle",
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 14,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			LayoutOrder = 1,
+			ZIndex = 10,
+		})
+		makeTextLabel(textColumn, {
+			Name = "Description",
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Font = Enum.Font.Gotham,
 			Text = tostring(config.Description),
 			TextColor3 = Theme.Subtext,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
 			TextSize = 12,
+			TextWrapped = true,
+			LayoutOrder = 2,
+			ZIndex = 10,
+		})
+	else
+		makeTextLabel(row, {
+			Name = "Title",
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -76, 1, 0),
+			Font = Enum.Font.GothamMedium,
+			Text = config.Text or "Toggle",
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 14,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 10,
 		})
 	end
 
+	-- Authentic Spotify Encore 42x22 borderless pill switch
 	local track = create("Frame", {
-		Position = UDim2.new(1, -64, 0.5, -14),
-		Size = UDim2.fromOffset(48, 28),
-		BackgroundColor3 = value and Theme.Accent or Theme.Track,
+		Name = "Track",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(42, 22),
+		BackgroundColor3 = value and Theme.Accent or Theme.ToggleOff,
 		BorderSizePixel = 0,
 		ZIndex = 10,
 		Parent = row,
 	})
-	addCorner(track, 14)
-	local trackStroke = addStroke(track, value and Theme.AccentHover or Theme.Stroke, 0.72, 1)
-
-	local knobShadow = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = value and UDim2.new(1, -14, 0.5, 1) or UDim2.new(0, 14, 0.5, 1),
-		Size = UDim2.fromOffset(22, 22),
-		BackgroundColor3 = Theme.Shadow,
-		BackgroundTransparency = 0.72,
-		BorderSizePixel = 0,
-		ZIndex = 10,
-		Parent = track,
-	})
-	addCorner(knobShadow, 11)
+	addCorner(track, RADIUS_PILL)
 
 	local knob = create("Frame", {
+		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = value and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0),
-		Size = UDim2.fromOffset(20, 20),
+		Position = value and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0),
+		Size = UDim2.fromOffset(16, 16),
 		BackgroundColor3 = Theme.Text,
 		BorderSizePixel = 0,
 		ZIndex = 11,
 		Parent = track,
 	})
-	addCorner(knob, 10)
+	addCorner(knob, RADIUS_PILL)
+
+	local function getTrackColor()
+		if value then
+			return rowHovered and Theme.AccentHover or Theme.Accent
+		end
+		return rowHovered and Theme.ToggleOffHover or Theme.ToggleOff
+	end
 
 	local function render(animated)
-		local info = animated and POP_TWEEN_INFO or TweenInfo.new(0)
-		local position = value and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0)
-		local shadowPosition = value and UDim2.new(1, -14, 0.5, 1) or UDim2.new(0, 14, 0.5, 1)
-		playTween(track, animated and TWEEN_INFO or TweenInfo.new(0), {
-			BackgroundColor3 = value and Theme.Accent or Theme.Track,
-		})
-		playTween(trackStroke, animated and TWEEN_INFO or TweenInfo.new(0), {
-			Color = value and Theme.AccentHover or Theme.Stroke,
-			Transparency = value and 0.58 or 0.76,
+		local info = animated and TWEEN_INFO or TweenInfo.new(0)
+		local position = value and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0)
+		playTween(track, animated and FAST_TWEEN_INFO or TweenInfo.new(0), {
+			BackgroundColor3 = getTrackColor(),
 		})
 		playTween(knob, info, {
 			Position = position,
-			Size = animated and UDim2.fromOffset(21, 21) or UDim2.fromOffset(20, 20),
 		})
-		playTween(knobShadow, info, {
-			Position = shadowPosition,
-		})
-		if animated then
-			local resetTaskId
-			resetTaskId = maid:Give(task.delay(0.16, function()
-				maid:Forget(resetTaskId)
-				if knob.Parent then
-					playTween(knob, FAST_TWEEN_INFO, { Size = UDim2.fromOffset(20, 20) })
-				end
-			end))
-		end
 	end
 
 	local function setValue(newValue, fireCallback)
@@ -1113,7 +1204,15 @@ function SectionMethods:CreateToggle(config)
 		end
 	end
 
-	bindInteractiveSurface(button, maid, row, stroke, rowScale)
+	bindRowHover(button, maid, row)
+	maid:Give(button.MouseEnter:Connect(function()
+		rowHovered = true
+		playTween(track, FAST_TWEEN_INFO, { BackgroundColor3 = getTrackColor() })
+	end))
+	maid:Give(button.MouseLeave:Connect(function()
+		rowHovered = false
+		playTween(track, FAST_TWEEN_INFO, { BackgroundColor3 = getTrackColor() })
+	end))
 	maid:Give(button.MouseButton1Click:Connect(function()
 		setValue(not value, true)
 	end))
@@ -1123,6 +1222,12 @@ function SectionMethods:CreateToggle(config)
 		setValue(newValue, fireCallback)
 	end
 	function api:Get()
+		return value
+	end
+	function api:SetValue(newValue, fireCallback)
+		setValue(newValue, fireCallback)
+	end
+	function api:GetValue()
 		return value
 	end
 	function api:SetVisible(visible)
@@ -1148,7 +1253,8 @@ function SectionMethods:CreateSlider(config)
 	)
 	config = normalizeConfig(config, "Text")
 	local maid = createComponentMaid(self._window, self)
-	local row, stroke, rowScale = createBaseRow(self, 78)
+	local hasDesc = config.Description ~= nil and tostring(config.Description) ~= ""
+	local row = createEncoreRow(self, hasDesc and 76 or 62)
 
 	local minimum = tonumber(config.Min) or 0
 	local maximum = tonumber(config.Max) or 100
@@ -1170,61 +1276,113 @@ function SectionMethods:CreateSlider(config)
 	local rowHovered = false
 
 	makeTextLabel(row, {
-		Position = UDim2.fromOffset(16, 8),
-		Size = UDim2.new(1, -90, 0, 22),
+		Name = "Title",
+		Position = UDim2.fromOffset(12, 9),
+		Size = UDim2.new(1, -92, 0, 20),
 		Font = Enum.Font.GothamMedium,
 		Text = config.Text or "Slider",
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextSize = 14,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 10,
 	})
 
 	local valueLabel = makeTextLabel(row, {
-		Position = UDim2.new(1, -78, 0, 8),
-		Size = UDim2.fromOffset(62, 22),
-		Font = Enum.Font.GothamBold,
-		Text = formatNumber(value, increment),
-		TextColor3 = Theme.AccentHover,
+		Name = "Value",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 9),
+		Size = UDim2.fromOffset(72, 20),
+		Font = Enum.Font.GothamMedium,
+		Text = formatNumber(value, increment) .. (config.Suffix or ""),
+		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextSize = 13,
 		ZIndex = 10,
 	})
 
-	local track = create("Frame", {
-		Position = UDim2.new(0, 16, 1, -29),
-		Size = UDim2.new(1, -32, 0, 6),
-		BackgroundColor3 = Theme.Track,
+	if hasDesc then
+		makeTextLabel(row, {
+			Name = "Description",
+			Position = UDim2.fromOffset(12, 29),
+			Size = UDim2.new(1, -24, 0, 16),
+			Font = Enum.Font.Gotham,
+			Text = tostring(config.Description),
+			TextColor3 = Theme.Subtext,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 12,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 10,
+		})
+	end
+
+	-- Generous 22px invisible hitbox centered over Spotify's slim 4px track
+	local trackHitbox = create("Frame", {
+		Name = "TrackHitbox",
+		Position = UDim2.new(0, 12, 1, -26),
+		Size = UDim2.new(1, -24, 0, 22),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Active = true,
 		ZIndex = 10,
 		Parent = row,
 	})
-	addCorner(track, 3)
 
+	local track = create("Frame", {
+		Name = "Track",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(1, 0, 0, 4),
+		BackgroundColor3 = Theme.Track,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+		Parent = trackHitbox,
+	})
+	addCorner(track, RADIUS_PILL)
+
+	-- Spotify signature: white fill at rest, turns #1DB954 on hover/drag
 	local fill = create("Frame", {
+		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Theme.Accent,
+		BackgroundColor3 = Theme.Text,
 		BorderSizePixel = 0,
 		ZIndex = 11,
 		Parent = track,
 	})
-	addCorner(fill, 3)
+	addCorner(fill, RADIUS_PILL)
 
 	local knob = create("Frame", {
+		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(10, 10),
 		BackgroundColor3 = Theme.Text,
 		BorderSizePixel = 0,
 		ZIndex = 12,
 		Parent = track,
 	})
-	addCorner(knob, 8)
-	addStroke(knob, Theme.Shadow, 0.7, 1)
+	addCorner(knob, RADIUS_PILL)
 
 	local function roundToIncrement(rawValue)
 		local steps = math.floor(((rawValue - minimum) / increment) + 0.5)
 		return math.clamp(minimum + steps * increment, minimum, maximum)
+	end
+
+	local function updateActiveVisual()
+		local active = rowHovered or dragging
+		playTween(row, FAST_TWEEN_INFO, {
+			BackgroundTransparency = active and 0 or 1,
+		})
+		playTween(fill, FAST_TWEEN_INFO, {
+			BackgroundColor3 = active and Theme.Accent or Theme.Text,
+		})
+		playTween(valueLabel, FAST_TWEEN_INFO, {
+			TextColor3 = active and Theme.Text or Theme.Subtext,
+		})
+		playTween(knob, FAST_TWEEN_INFO, {
+			Size = dragging and UDim2.fromOffset(14, 14)
+				or (rowHovered and UDim2.fromOffset(12, 12) or UDim2.fromOffset(10, 10)),
+		})
 	end
 
 	local function render(animated)
@@ -1255,7 +1413,7 @@ function SectionMethods:CreateSlider(config)
 		setValue(minimum + (maximum - minimum) * alpha, true, false)
 	end
 
-	maid:Give(track.InputBegan:Connect(function(input)
+	maid:Give(trackHitbox.InputBegan:Connect(function(input)
 		if
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
@@ -1263,7 +1421,7 @@ function SectionMethods:CreateSlider(config)
 			dragging = true
 			dragInput = input
 			updateFromX(input.Position.X)
-			playTween(knob, FAST_TWEEN_INFO, { Size = UDim2.fromOffset(20, 20) })
+			updateActiveVisual()
 		end
 	end))
 
@@ -1271,10 +1429,8 @@ function SectionMethods:CreateSlider(config)
 		if not dragging then
 			return
 		end
-
 		local isMouseMovement = input.UserInputType == Enum.UserInputType.MouseMovement
 		local isTrackedTouch = dragInput and dragInput.UserInputType == Enum.UserInputType.Touch and input == dragInput
-
 		if isMouseMovement or isTrackedTouch then
 			updateFromX(input.Position.X)
 		end
@@ -1283,38 +1439,20 @@ function SectionMethods:CreateSlider(config)
 	maid:Give(UserInputService.InputEnded:Connect(function(input)
 		local endedMouse = input.UserInputType == Enum.UserInputType.MouseButton1
 		local endedTouch = dragInput and dragInput.UserInputType == Enum.UserInputType.Touch and input == dragInput
-
 		if dragging and (endedMouse or endedTouch) then
 			dragging = false
 			dragInput = nil
-			playTween(knob, FAST_TWEEN_INFO, { Size = UDim2.fromOffset(16, 16) })
-			if not rowHovered then
-				playTween(row, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Card })
-				playTween(stroke, FAST_TWEEN_INFO, {
-					Color = Theme.Stroke,
-					Transparency = 0.78,
-				})
-			end
+			updateActiveVisual()
 		end
 	end))
 
 	maid:Give(row.MouseEnter:Connect(function()
 		rowHovered = true
-		playTween(row, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.CardHover })
-		playTween(stroke, FAST_TWEEN_INFO, {
-			Color = Theme.AccentSoft,
-			Transparency = 0.46,
-		})
+		updateActiveVisual()
 	end))
 	maid:Give(row.MouseLeave:Connect(function()
 		rowHovered = false
-		if not dragging then
-			playTween(row, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Card })
-			playTween(stroke, FAST_TWEEN_INFO, {
-				Color = Theme.Stroke,
-				Transparency = 0.78,
-			})
-		end
+		updateActiveVisual()
 	end))
 
 	render(false)
@@ -1362,7 +1500,10 @@ function SectionMethods:CreateDropdown(config)
 	local value = multi and nil or config.Default
 	local selectedValues = {}
 	local opened = false
-	local collapsedHeight = 58
+	local isNarrow = self._tab and self._tab._isSettings == true
+	local hasDesc = config.Description ~= nil and tostring(config.Description) ~= ""
+	local collapsedHeight = isNarrow and (hasDesc and 90 or 74) or (hasDesc and 60 or 50)
+
 	local refreshCallback = type(config.RefreshCallback) == "function" and config.RefreshCallback
 		or (type(config.Refresh) == "function" and config.Refresh or nil)
 	local showRefresh = config.Refreshable == true
@@ -1412,34 +1553,57 @@ function SectionMethods:CreateDropdown(config)
 		assignMultiValues(config.Default)
 	end
 
-	local row, rowStroke = createBaseRow(self, collapsedHeight)
-	row.ClipsDescendants = false
+	local row = createEncoreRow(self, collapsedHeight)
+	row.ClipsDescendants = true
 
 	makeTextLabel(row, {
-		Position = UDim2.fromOffset(16, 0),
-		Size = UDim2.new(0.45, -16, 0, collapsedHeight),
+		Name = "Title",
+		Position = UDim2.fromOffset(12, isNarrow and 8 or (hasDesc and 9 or 0)),
+		Size = isNarrow and UDim2.new(1, -24, 0, 20)
+			or (hasDesc and UDim2.new(0.5, -16, 0, 20) or UDim2.new(0.5, -16, 0, collapsedHeight)),
 		Font = Enum.Font.GothamMedium,
 		Text = config.Text or "Dropdown",
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextSize = 14,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 10,
 	})
 
-	local selectorRightInset = showRefresh and 62 or 16
+	if hasDesc then
+		makeTextLabel(row, {
+			Name = "Description",
+			Position = UDim2.fromOffset(12, isNarrow and 28 or 30),
+			Size = isNarrow and UDim2.new(1, -24, 0, 16) or UDim2.new(0.5, -16, 0, 18),
+			Font = Enum.Font.Gotham,
+			Text = tostring(config.Description),
+			TextColor3 = Theme.Subtext,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 12,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 10,
+		})
+	end
+
+	local selectorY = isNarrow and (hasDesc and 50 or 34) or math.floor((collapsedHeight - 34) / 2)
+	local selectorRightGap = showRefresh and 52 or 12
 	local selector = makeTextButton(row, {
-		Position = UDim2.new(0.45, 0, 0, 10),
-		Size = UDim2.new(0.55, -selectorRightInset, 0, 38),
+		Name = "Selector",
+		Position = isNarrow and UDim2.fromOffset(12, selectorY) or UDim2.new(0.52, 0, 0, selectorY),
+		Size = isNarrow and UDim2.new(1, -(12 + selectorRightGap), 0, 34)
+			or UDim2.new(0.48, -selectorRightGap, 0, 34),
 		BackgroundColor3 = Theme.Input,
 		Text = "",
-		ClipsDescendants = false,
 		ZIndex = 11,
 	})
-	addCorner(selector, CONTROL_CORNER_RADIUS)
-	local selectorStroke = addInsetStroke(selector, CONTROL_CORNER_RADIUS, Theme.Stroke, 0.68, 2, 14)
+	addCorner(selector, RADIUS_MD)
+	local selectorStroke = addStroke(selector, Theme.Stroke, 0.55, 1)
 
 	local selectedLabel = makeTextLabel(selector, {
+		Name = "Selected",
 		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -42, 1, 0),
+		Size = UDim2.new(1, -38, 1, 0),
+		Font = Enum.Font.GothamMedium,
 		Text = "",
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1450,8 +1614,9 @@ function SectionMethods:CreateDropdown(config)
 
 	local arrow = makeIcon(selector, {
 		Icon = "chevron-down",
-		Position = UDim2.new(1, -28, 0.5, -8),
-		Size = UDim2.fromOffset(16, 16),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(15, 15),
 		Color = Theme.Subtext,
 		ZIndex = 12,
 	})
@@ -1462,52 +1627,70 @@ function SectionMethods:CreateDropdown(config)
 	if showRefresh then
 		refreshButton = makeTextButton(row, {
 			Name = "RefreshButton",
-			Position = UDim2.new(1, -54, 0, 10),
-			Size = UDim2.fromOffset(38, 38),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, selectorY),
+			Size = UDim2.fromOffset(34, 34),
 			BackgroundColor3 = Theme.Input,
 			Text = "",
 			ZIndex = 11,
 		})
-		addCorner(refreshButton, CONTROL_CORNER_RADIUS)
-		refreshStroke = addInsetStroke(refreshButton, CONTROL_CORNER_RADIUS, Theme.Stroke, 0.68, 2, 14)
+		addCorner(refreshButton, RADIUS_MD)
+		refreshStroke = addStroke(refreshButton, Theme.Stroke, 0.55, 1)
 		refreshIcon = makeIcon(refreshButton, {
 			Icon = config.RefreshIcon or "refresh-cw",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(17, 17),
+			Size = UDim2.fromOffset(15, 15),
 			Color = Theme.Subtext,
-			ZIndex = 15,
+			ZIndex = 12,
 		})
-		bindInteractiveSurface(refreshButton, maid, refreshButton, refreshStroke, nil, {
-			NormalColor = Theme.Input,
-			HoverColor = Theme.InputHover,
-			PressedColor = Theme.CardPressed,
-			StrokeColor = Theme.Stroke,
-			HoverStrokeColor = Theme.AccentHover,
-			StrokeTransparency = 0.68,
-			HoverStrokeTransparency = 0.28,
-		})
+		maid:Give(refreshButton.MouseEnter:Connect(function()
+			playTween(refreshButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
+			if not refreshing then
+				setIconColor(refreshIcon, Theme.Text, FAST_TWEEN_INFO)
+			end
+		end))
+		maid:Give(refreshButton.MouseLeave:Connect(function()
+			playTween(refreshButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+			if not refreshing then
+				setIconColor(refreshIcon, Theme.Subtext, FAST_TWEEN_INFO)
+			end
+		end))
 	end
 
-	local optionsHolder = create("ScrollingFrame", {
-		Name = "Options",
-		Position = UDim2.fromOffset(12, collapsedHeight),
+	-- Elevated Spotify context-menu popover tray (flat #282828, hairline 1px stroke, zero inner borders)
+	local optionsTray = create("Frame", {
+		Name = "OptionsTray",
+		Position = UDim2.fromOffset(12, collapsedHeight + 2),
 		Size = UDim2.new(1, -24, 0, 0),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Theme.Popover,
 		BorderSizePixel = 0,
-		ScrollBarImageColor3 = Theme.Subtext,
-		ScrollBarImageTransparency = 0.45,
-		ScrollBarThickness = 3,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ClipsDescendants = true,
 		Visible = false,
 		ZIndex = 12,
 		Parent = row,
 	})
+	addCorner(optionsTray, RADIUS_MD)
+	addStroke(optionsTray, Theme.Stroke, 0.35, 1)
+
+	local optionsHolder = create("ScrollingFrame", {
+		Name = "Options",
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 1, -8),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarImageColor3 = Theme.Subtext,
+		ScrollBarImageTransparency = 0.5,
+		ScrollBarThickness = 3,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = 13,
+		Parent = optionsTray,
+	})
 
 	local optionsLayout = create("UIListLayout", {
-		Padding = UDim.new(0, 6),
+		Padding = UDim.new(0, 2),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = optionsHolder,
 	})
@@ -1532,30 +1715,49 @@ function SectionMethods:CreateDropdown(config)
 		end
 	end
 
+	local function getTrayHeight()
+		local visibleOptions = math.clamp(#options, 1, 5)
+		return visibleOptions * 34 + math.max(visibleOptions - 1, 0) * 2 + 8
+	end
+
 	local function getExpandedHeight()
-		local visibleOptions = math.clamp(#options, 1, 4)
-		return collapsedHeight + 10 + visibleOptions * 36 + math.max(visibleOptions - 1, 0) * 6
+		return collapsedHeight + getTrayHeight() + 10
 	end
 
 	local function setOpened(newOpened)
 		opened = newOpened == true
-		optionsHolder.Visible = opened
+		local trayHeight = opened and getTrayHeight() or 0
 		local targetHeight = opened and getExpandedHeight() or collapsedHeight
-		local holderHeight = opened and (targetHeight - collapsedHeight - 10) or 0
 
-		playTween(row, POP_TWEEN_INFO, { Size = UDim2.new(1, 0, 0, targetHeight) })
-		playTween(optionsHolder, TWEEN_INFO, { Size = UDim2.new(1, -24, 0, holderHeight) })
-		playTween(arrow, TWEEN_INFO, {
-			Rotation = opened and 180 or 0,
+		if opened then
+			optionsTray.Visible = true
+		end
+
+		playTween(row, TWEEN_INFO, {
+			Size = UDim2.new(1, 0, 0, targetHeight),
+			BackgroundTransparency = opened and 0 or 1,
 		})
-		setIconColor(arrow, opened and Theme.Text or Theme.Subtext, TWEEN_INFO)
+		local trayTween = playTween(optionsTray, TWEEN_INFO, {
+			Size = UDim2.new(1, -24, 0, trayHeight),
+		})
+		if not opened then
+			local closeConn
+			closeConn = trayTween.Completed:Connect(function()
+				if closeConn then
+					closeConn:Disconnect()
+				end
+				if not opened and optionsTray.Parent then
+					optionsTray.Visible = false
+				end
+			end)
+			maid:Give(closeConn)
+		end
+
+		playTween(arrow, FAST_TWEEN_INFO, { Rotation = opened and 180 or 0 })
+		setIconColor(arrow, opened and Theme.Text or Theme.Subtext, FAST_TWEEN_INFO)
 		playTween(selectorStroke, FAST_TWEEN_INFO, {
-			Color = opened and Theme.Accent or Theme.Stroke,
-			Transparency = opened and 0.24 or 0.68,
-		})
-		playTween(rowStroke, FAST_TWEEN_INFO, {
-			Color = opened and Theme.AccentSoft or Theme.Stroke,
-			Transparency = opened and 0.48 or 0.78,
+			Color = opened and Theme.Text or Theme.Stroke,
+			Transparency = opened and 0.45 or 0.55,
 		})
 	end
 
@@ -1591,12 +1793,13 @@ function SectionMethods:CreateDropdown(config)
 		if #options == 0 then
 			makeTextLabel(optionsHolder, {
 				Name = "Empty",
-				Size = UDim2.new(1, 0, 0, 36),
-				Text = "No options",
+				Size = UDim2.new(1, 0, 0, 34),
+				Font = Enum.Font.Gotham,
+				Text = "No options available",
 				TextColor3 = Theme.Subtext,
 				TextSize = 12,
 				LayoutOrder = 1,
-				ZIndex = 13,
+				ZIndex = 14,
 			})
 		else
 			for index, option in ipairs(options) do
@@ -1605,56 +1808,48 @@ function SectionMethods:CreateDropdown(config)
 				if multi then
 					selected = selectedValues[optionValue] == true
 				end
+
 				local optionButton = makeTextButton(optionsHolder, {
 					Name = "Option",
-					Size = UDim2.new(1, -6, 0, 36),
-					BackgroundColor3 = selected and Theme.Selected or Theme.Input,
+					Size = UDim2.new(1, 0, 0, 34),
+					BackgroundColor3 = Theme.PopoverHover,
+					BackgroundTransparency = 1,
 					Text = "",
 					LayoutOrder = index,
-					ClipsDescendants = false,
-					ZIndex = 13,
+					ZIndex = 14,
 				})
-				addCorner(optionButton, CONTROL_CORNER_RADIUS)
+				addCorner(optionButton, RADIUS_SM)
+
 				makeTextLabel(optionButton, {
 					Name = "OptionText",
-					Position = UDim2.fromOffset(12, 0),
-					Size = UDim2.new(1, selected and -46 or -24, 1, 0),
-					Font = Enum.Font.GothamMedium,
+					Position = UDim2.fromOffset(10, 0),
+					Size = UDim2.new(1, selected and -38 or -20, 1, 0),
+					Font = selected and Enum.Font.GothamBold or Enum.Font.GothamMedium,
 					Text = tostring(optionValue),
-					TextColor3 = Theme.Text,
+					TextColor3 = selected and Theme.AccentHover or Theme.Text,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextSize = 13,
 					TextTruncate = Enum.TextTruncate.AtEnd,
-					ZIndex = 16,
+					ZIndex = 15,
 				})
-				local optionStroke = addInsetStroke(
-					optionButton,
-					CONTROL_CORNER_RADIUS,
-					selected and Theme.Accent or Theme.Stroke,
-					selected and 0.18 or 0.82,
-					2,
-					15
-				)
 
 				if selected then
 					makeIcon(optionButton, {
 						Icon = "check",
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, -10, 0.5, 0),
-						Size = UDim2.fromOffset(16, 16),
+						Size = UDim2.fromOffset(15, 15),
 						Color = Theme.AccentHover,
-						ZIndex = 16,
+						ZIndex = 15,
 					})
 				end
 
-				bindInteractiveSurface(optionButton, optionsMaid, optionButton, optionStroke, nil, {
-					NormalColor = selected and Theme.Selected or Theme.Input,
-					HoverColor = Theme.InputHover,
-					StrokeColor = selected and Theme.Accent or Theme.Stroke,
-					HoverStrokeColor = Theme.AccentHover,
-					StrokeTransparency = selected and 0.18 or 0.82,
-					HoverStrokeTransparency = selected and 0.08 or 0.44,
-				})
+				optionsMaid:Give(optionButton.MouseEnter:Connect(function()
+					playTween(optionButton, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
+				end))
+				optionsMaid:Give(optionButton.MouseLeave:Connect(function()
+					playTween(optionButton, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
+				end))
 
 				optionsMaid:Give(optionButton.MouseButton1Click:Connect(function()
 					if multi then
@@ -1688,10 +1883,12 @@ function SectionMethods:CreateDropdown(config)
 		refreshing = newValue == true
 		refreshButton.Active = not refreshing
 		setIconColor(refreshIcon, refreshing and Theme.AccentHover or Theme.Subtext, FAST_TWEEN_INFO)
-		playTween(refreshStroke, FAST_TWEEN_INFO, {
-			Color = refreshing and Theme.Accent or Theme.Stroke,
-			Transparency = refreshing and 0.2 or 0.68,
-		})
+		if refreshStroke then
+			playTween(refreshStroke, FAST_TWEEN_INFO, {
+				Color = refreshing and Theme.Accent or Theme.Stroke,
+				Transparency = refreshing and 0.35 or 0.55,
+			})
+		end
 
 		if refreshTween then
 			refreshTween:Cancel()
@@ -1755,35 +1952,32 @@ function SectionMethods:CreateDropdown(config)
 		end)
 	end
 
+	maid:Give(row.MouseEnter:Connect(function()
+		playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
+	end))
+	maid:Give(row.MouseLeave:Connect(function()
+		if not opened then
+			playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
+		end
+	end))
+
 	maid:Give(selector.MouseEnter:Connect(function()
 		playTween(selector, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
-		playTween(selectorStroke, FAST_TWEEN_INFO, {
-			Color = opened and Theme.Accent or Theme.AccentSoft,
-			Transparency = opened and 0.18 or 0.38,
-		})
+		if not opened then
+			playTween(selectorStroke, FAST_TWEEN_INFO, { Transparency = 0.35 })
+		end
 	end))
 	maid:Give(selector.MouseLeave:Connect(function()
 		playTween(selector, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
-		playTween(selectorStroke, FAST_TWEEN_INFO, {
-			Color = opened and Theme.Accent or Theme.Stroke,
-			Transparency = opened and 0.24 or 0.68,
-		})
+		if not opened then
+			playTween(selectorStroke, FAST_TWEEN_INFO, { Transparency = 0.55 })
+		end
 	end))
 	maid:Give(selector.MouseButton1Click:Connect(function()
 		setOpened(not opened)
 	end))
 
 	if refreshButton then
-		maid:Give(refreshButton.MouseEnter:Connect(function()
-			if not refreshing then
-				setIconColor(refreshIcon, Theme.Text, FAST_TWEEN_INFO)
-			end
-		end))
-		maid:Give(refreshButton.MouseLeave:Connect(function()
-			if not refreshing then
-				setIconColor(refreshIcon, Theme.Subtext, FAST_TWEEN_INFO)
-			end
-		end))
 		maid:Give(refreshButton.MouseButton1Click:Connect(runRefresh))
 	end
 
@@ -1907,27 +2101,52 @@ function SectionMethods:CreateInput(config)
 	)
 	config = normalizeConfig(config, "Text")
 	local maid = createComponentMaid(self._window, self)
-	local row, rowStroke, rowScale = createBaseRow(self, 68)
+	local isNarrow = self._tab and self._tab._isSettings == true
+	local hasDesc = config.Description ~= nil and tostring(config.Description) ~= ""
+	local rowHeight = isNarrow and (hasDesc and 90 or 74) or (hasDesc and 60 or 50)
+	local row = createEncoreRow(self, rowHeight)
 	local focused = false
 
 	makeTextLabel(row, {
-		Position = UDim2.fromOffset(16, 0),
-		Size = UDim2.new(0.38, -16, 1, 0),
+		Name = "Title",
+		Position = UDim2.fromOffset(12, isNarrow and 8 or (hasDesc and 9 or 0)),
+		Size = isNarrow and UDim2.new(1, -24, 0, 20)
+			or (hasDesc and UDim2.new(0.5, -16, 0, 20) or UDim2.new(0.5, -16, 1, 0)),
 		Font = Enum.Font.GothamMedium,
 		Text = config.Text or "Input",
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextSize = 14,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 10,
 	})
 
+	if hasDesc then
+		makeTextLabel(row, {
+			Name = "Description",
+			Position = UDim2.fromOffset(12, isNarrow and 28 or 30),
+			Size = isNarrow and UDim2.new(1, -24, 0, 16) or UDim2.new(0.5, -16, 0, 18),
+			Font = Enum.Font.Gotham,
+			Text = tostring(config.Description),
+			TextColor3 = Theme.Subtext,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 12,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 10,
+		})
+	end
+
+	local inputY = isNarrow and (hasDesc and 50 or 34) or math.floor((rowHeight - 34) / 2)
 	local textBox = create("TextBox", {
-		Position = UDim2.new(0.38, 0, 0, 12),
-		Size = UDim2.new(0.62, -16, 0, 42),
+		Name = "InputBox",
+		AnchorPoint = isNarrow and Vector2.zero or Vector2.new(1, 0),
+		Position = isNarrow and UDim2.fromOffset(12, inputY) or UDim2.new(1, -12, 0, inputY),
+		Size = isNarrow and UDim2.new(1, -24, 0, 34) or UDim2.new(0.42, 0, 0, 34),
 		BackgroundColor3 = Theme.Input,
 		BorderSizePixel = 0,
 		ClearTextOnFocus = config.ClearTextOnFocus == true,
 		Font = Enum.Font.Gotham,
-		PlaceholderColor3 = Theme.Subtext,
+		PlaceholderColor3 = Color3.fromRGB(142, 142, 142),
 		PlaceholderText = config.Placeholder or "Type here...",
 		Text = tostring(config.Default or ""),
 		TextColor3 = Theme.Text,
@@ -1937,50 +2156,60 @@ function SectionMethods:CreateInput(config)
 		ZIndex = 11,
 		Parent = row,
 	})
+	if not isNarrow then
+		create("UISizeConstraint", {
+			MinSize = Vector2.new(150, 34),
+			MaxSize = Vector2.new(256, 34),
+			Parent = textBox,
+		})
+	end
 	create("UIPadding", {
 		PaddingLeft = UDim.new(0, 12),
 		PaddingRight = UDim.new(0, 12),
 		Parent = textBox,
 	})
-	addCorner(textBox, CONTROL_CORNER_RADIUS)
-	local inputStroke = addStroke(textBox, Theme.Stroke, 0.68, 1)
+	addCorner(textBox, RADIUS_MD)
+	local inputStroke = addStroke(textBox, Theme.Stroke, 0.55, 1)
+
+	maid:Give(row.MouseEnter:Connect(function()
+		playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
+	end))
+	maid:Give(row.MouseLeave:Connect(function()
+		if not focused then
+			playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
+		end
+	end))
 
 	maid:Give(textBox.MouseEnter:Connect(function()
 		if not focused then
 			playTween(textBox, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
-			playTween(inputStroke, FAST_TWEEN_INFO, { Transparency = 0.48 })
+			playTween(inputStroke, FAST_TWEEN_INFO, { Transparency = 0.35 })
 		end
 	end))
 	maid:Give(textBox.MouseLeave:Connect(function()
 		if not focused then
 			playTween(textBox, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
-			playTween(inputStroke, FAST_TWEEN_INFO, { Transparency = 0.68 })
+			playTween(inputStroke, FAST_TWEEN_INFO, { Transparency = 0.55 })
 		end
 	end))
 
 	maid:Give(textBox.Focused:Connect(function()
 		focused = true
+		playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
 		playTween(textBox, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
 		playTween(inputStroke, FAST_TWEEN_INFO, {
-			Color = Theme.Accent,
+			Color = Theme.Text,
 			Transparency = 0.2,
-		})
-		playTween(rowStroke, FAST_TWEEN_INFO, {
-			Color = Theme.AccentSoft,
-			Transparency = 0.5,
 		})
 	end))
 
 	maid:Give(textBox.FocusLost:Connect(function(enterPressed)
 		focused = false
+		playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
 		playTween(textBox, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
 		playTween(inputStroke, FAST_TWEEN_INFO, {
 			Color = Theme.Stroke,
-			Transparency = 0.68,
-		})
-		playTween(rowStroke, FAST_TWEEN_INFO, {
-			Color = Theme.Stroke,
-			Transparency = 0.78,
+			Transparency = 0.55,
 		})
 		safeCallback(config.Callback, textBox.Text, enterPressed)
 	end))
@@ -2032,18 +2261,18 @@ function SectionMethods:CreateLabel(config)
 		Name = "Label",
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Theme.Card,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 8,
 		Parent = self._content,
 	})
-	addCorner(row, CARD_CORNER_RADIUS)
-	addStroke(row, Theme.Stroke, 0.72, 1)
+	row:SetAttribute("RestTransparency", 1)
+	row:SetAttribute("RestColor", Theme.CardHover)
 	create("UIPadding", {
-		PaddingTop = UDim.new(0, 12),
-		PaddingBottom = UDim.new(0, 12),
-		PaddingLeft = UDim.new(0, 14),
-		PaddingRight = UDim.new(0, 14),
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
 		Parent = row,
 	})
 
@@ -2090,18 +2319,19 @@ function SectionMethods:CreateParagraph(config)
 		Name = "Paragraph",
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Theme.Card,
+		BackgroundColor3 = Theme.PanelAlt,
 		BorderSizePixel = 0,
 		ZIndex = 8,
 		Parent = self._content,
 	})
-	addCorner(row, CARD_CORNER_RADIUS)
-	addStroke(row, Theme.Stroke, 0.72, 1)
+	addCorner(row, RADIUS_MD)
+	row:SetAttribute("RestTransparency", 0)
+	row:SetAttribute("RestColor", Theme.PanelAlt)
 	create("UIPadding", {
-		PaddingTop = UDim.new(0, 13),
-		PaddingBottom = UDim.new(0, 13),
-		PaddingLeft = UDim.new(0, 15),
-		PaddingRight = UDim.new(0, 15),
+		PaddingTop = UDim.new(0, 14),
+		PaddingBottom = UDim.new(0, 14),
+		PaddingLeft = UDim.new(0, 16),
+		PaddingRight = UDim.new(0, 16),
 		Parent = row,
 	})
 	create("UIListLayout", {
@@ -2116,6 +2346,7 @@ function SectionMethods:CreateParagraph(config)
 			Size = UDim2.new(1, 0, 0, 20),
 			Font = Enum.Font.GothamBold,
 			Text = tostring(config.Title),
+			TextColor3 = Theme.Text,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextSize = 14,
 			LayoutOrder = 1,
@@ -2169,8 +2400,9 @@ function SectionMethods:CreateKeybindPicker(config)
 	config = normalizeConfig(config, "Text")
 	local window = self._window
 	local maid = createComponentMaid(window, self)
-	local rowHeight = config.Description and 72 or 58
-	local row, rowStroke, rowScale = createBaseRow(self, rowHeight)
+	local isNarrow = self._tab and self._tab._isSettings == true
+	local hasDesc = config.Description ~= nil and tostring(config.Description) ~= ""
+	local row = createEncoreRow(self, nil)
 	local listening = false
 	local bindToWindow = config.BindToWindow ~= false
 	local value
@@ -2183,48 +2415,105 @@ function SectionMethods:CreateKeybindPicker(config)
 		value = nil
 	end
 
-	makeTextLabel(row, {
-		Position = UDim2.fromOffset(16, config.Description and 9 or 0),
-		Size = config.Description and UDim2.new(0.56, -16, 0, 22) or UDim2.new(0.56, -16, 1, 0),
+	create("UIPadding", {
+		PaddingTop = UDim.new(0, 10),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
+		Parent = row,
+	})
+
+	local textColumn = create("Frame", {
+		Name = "TextColumn",
+		Size = isNarrow and UDim2.new(1, 0, 0, 0) or UDim2.new(1, -138, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+		Parent = row,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = textColumn,
+	})
+
+	makeTextLabel(textColumn, {
+		Name = "Title",
+		Size = UDim2.new(1, 0, 0, 20),
 		Font = Enum.Font.GothamMedium,
 		Text = config.Text or "Menu shortcut",
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextSize = 14,
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		LayoutOrder = 1,
 		ZIndex = 10,
 	})
 
-	if config.Description then
-		makeTextLabel(row, {
-			Position = UDim2.fromOffset(16, 32),
-			Size = UDim2.new(0.56, -16, 0, 28),
+	if hasDesc then
+		makeTextLabel(textColumn, {
+			Name = "Description",
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Font = Enum.Font.Gotham,
 			Text = tostring(config.Description),
 			TextColor3 = Theme.Subtext,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			TextSize = 11,
+			TextSize = 12,
 			TextWrapped = true,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+			LayoutOrder = 2,
 			ZIndex = 10,
 		})
 	end
 
+	if isNarrow then
+		create("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = row,
+		})
+		textColumn.LayoutOrder = 1
+	end
+
+	-- Compact, proportional dark keycap pill with dead-center key label
 	local pickerButton = makeTextButton(row, {
-		Position = UDim2.new(0.56, 0, 0.5, -19),
-		Size = UDim2.new(0.44, -16, 0, 38),
+		Name = "Keycap",
+		AnchorPoint = isNarrow and Vector2.zero or Vector2.new(1, 0.5),
+		Position = isNarrow and UDim2.fromOffset(0, 0) or UDim2.new(1, 0, 0.5, 0),
+		Size = isNarrow and UDim2.new(1, 0, 0, 32) or UDim2.fromOffset(0, 30),
+		AutomaticSize = isNarrow and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
 		BackgroundColor3 = Theme.Input,
 		Text = "",
-		TextSize = 13,
+		LayoutOrder = 2,
 		ZIndex = 11,
 	})
-	addCorner(pickerButton, CONTROL_CORNER_RADIUS)
-	local pickerStroke = addStroke(pickerButton, Theme.Stroke, 0.68, 1)
+	if not isNarrow then
+		create("UISizeConstraint", {
+			MinSize = Vector2.new(44, 30),
+			MaxSize = Vector2.new(128, 30),
+			Parent = pickerButton,
+		})
+	end
+	create("UIPadding", {
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
+		Parent = pickerButton,
+	})
+	addCorner(pickerButton, RADIUS_MD)
+	local pickerStroke = addStroke(pickerButton, Theme.Stroke, 0.35, 1)
 
 	local pickerLabel = makeTextLabel(pickerButton, {
-		Size = UDim2.fromScale(1, 1),
+		Name = "KeyLabel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = isNarrow and UDim2.fromScale(1, 1) or UDim2.new(0, 0, 1, 0),
+		AutomaticSize = isNarrow and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
 		Font = Enum.Font.GothamBold,
 		Text = "",
 		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		TextSize = 12,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 12,
@@ -2234,28 +2523,22 @@ function SectionMethods:CreateKeybindPicker(config)
 
 	local function render()
 		if listening then
-			pickerLabel.Text = "[ ... ]"
+			pickerLabel.Text = "Press key..."
 			playTween(pickerLabel, FAST_TWEEN_INFO, { TextColor3 = Theme.AccentHover })
+			playTween(pickerButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
 			playTween(pickerStroke, FAST_TWEEN_INFO, {
 				Color = Theme.Accent,
-				Transparency = 0.18,
-			})
-			playTween(rowStroke, FAST_TWEEN_INFO, {
-				Color = Theme.AccentSoft,
-				Transparency = 0.42,
+				Transparency = 0.15,
 			})
 		else
-			pickerLabel.Text = "[ " .. getKeyCodeDisplayName(value) .. " ]"
+			pickerLabel.Text = getKeyCodeDisplayName(value)
 			playTween(pickerLabel, FAST_TWEEN_INFO, {
 				TextColor3 = value and Theme.Text or Theme.Subtext,
 			})
+			playTween(pickerButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
 			playTween(pickerStroke, FAST_TWEEN_INFO, {
 				Color = Theme.Stroke,
-				Transparency = 0.68,
-			})
-			playTween(rowStroke, FAST_TWEEN_INFO, {
-				Color = Theme.Stroke,
-				Transparency = 0.78,
+				Transparency = 0.35,
 			})
 		end
 	end
@@ -2312,12 +2595,27 @@ function SectionMethods:CreateKeybindPicker(config)
 		row.Visible = visible == true
 	end
 
-	bindInteractiveSurface(pickerButton, maid, pickerButton, pickerStroke, nil, {
-		NormalColor = Theme.Input,
-		HoverColor = Theme.InputHover,
-		StrokeTransparency = 0.68,
-		HoverStrokeTransparency = 0.42,
-	})
+	maid:Give(row.MouseEnter:Connect(function()
+		playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
+	end))
+	maid:Give(row.MouseLeave:Connect(function()
+		if not listening then
+			playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
+		end
+	end))
+
+	maid:Give(pickerButton.MouseEnter:Connect(function()
+		if not listening then
+			playTween(pickerButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
+			playTween(pickerStroke, FAST_TWEEN_INFO, { Transparency = 0.18 })
+		end
+	end))
+	maid:Give(pickerButton.MouseLeave:Connect(function()
+		if not listening then
+			playTween(pickerButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+			playTween(pickerStroke, FAST_TWEEN_INFO, { Transparency = 0.35 })
+		end
+	end))
 	maid:Give(pickerButton.MouseButton1Click:Connect(function()
 		if listening then
 			stopListening()
@@ -2326,32 +2624,42 @@ function SectionMethods:CreateKeybindPicker(config)
 		end
 	end))
 
-	maid:Give(UserInputService.InputBegan:Connect(function(input)
-		if not listening or input.UserInputType ~= Enum.UserInputType.Keyboard then
+	maid:Give(UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
+		if input.UserInputType ~= Enum.UserInputType.Keyboard or input.KeyCode == Enum.KeyCode.Unknown then
 			return
 		end
 
-		if input.KeyCode == Enum.KeyCode.Unknown then
-			return
-		end
+		if listening then
+			window._capturedKeybindInput = input
+			local capturedInput = input
+			local clearCaptureTaskId
+			clearCaptureTaskId = maid:Give(task.defer(function()
+				maid:Forget(clearCaptureTaskId)
+				if window._capturedKeybindInput == capturedInput then
+					window._capturedKeybindInput = nil
+				end
+			end))
 
-		window._capturedKeybindInput = input
-		local capturedInput = input
-		local clearCaptureTaskId
-		clearCaptureTaskId = maid:Give(task.defer(function()
-			maid:Forget(clearCaptureTaskId)
-			if window._capturedKeybindInput == capturedInput then
-				window._capturedKeybindInput = nil
+			local capturedKey = input.KeyCode
+			if capturedKey == Enum.KeyCode.Backspace or capturedKey == Enum.KeyCode.Delete then
+				capturedKey = nil
 			end
-		end))
 
-		local capturedKey = input.KeyCode
-		if capturedKey == Enum.KeyCode.Backspace or capturedKey == Enum.KeyCode.Delete then
-			capturedKey = nil
+			stopListening()
+			setValue(capturedKey, true)
+			return
 		end
 
-		stopListening()
-		setValue(capturedKey, true)
+		if
+			type(config.Pressed) == "function"
+			and value ~= nil
+			and input.KeyCode == value
+			and not gameProcessedEvent
+			and window._activeKeybindPicker == nil
+			and UserInputService:GetFocusedTextBox() == nil
+		then
+			safeCallback(config.Pressed, value)
+		end
 	end))
 
 	local listenerToken = {}
@@ -2452,44 +2760,64 @@ function TabMethods:CreateSection(name)
 		not self._destroyed and not self._window._destroyed,
 		"[SpotifyUI] The tab or window has already been destroyed."
 	)
+	local hasPreviousSection = #self._sections > 0
 	local sectionFrame = create("Frame", {
 		Name = "Section",
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
 		ZIndex = 6,
 		Parent = self._scroll,
 	})
-	addCorner(sectionFrame, PANEL_CORNER_RADIUS)
-	addStroke(sectionFrame, Theme.Stroke, 0.8, 1)
-	addGradient(sectionFrame, Color3.fromRGB(27, 27, 27), Color3.fromRGB(22, 22, 22), 90)
 
 	local padding = create("UIPadding", {
-		PaddingTop = UDim.new(0, 13),
-		PaddingBottom = UDim.new(0, 13),
-		PaddingLeft = UDim.new(0, 13),
-		PaddingRight = UDim.new(0, 13),
+		PaddingTop = UDim.new(0, hasPreviousSection and 8 or 2),
+		PaddingBottom = UDim.new(0, 2),
+		PaddingLeft = UDim.new(0, 0),
+		PaddingRight = UDim.new(0, 0),
 		Parent = sectionFrame,
 	})
 
 	local layout = create("UIListLayout", {
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, 3),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = sectionFrame,
 	})
 
+	if hasPreviousSection then
+		create("Frame", {
+			Name = "SectionDivider",
+			Size = UDim2.new(1, -24, 0, 1),
+			BackgroundColor3 = Theme.Divider,
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			LayoutOrder = -2,
+			ZIndex = 7,
+			Parent = sectionFrame,
+		})
+	end
+
 	if name and tostring(name) ~= "" then
-		makeTextLabel(sectionFrame, {
+		local titleHolder = create("Frame", {
+			Name = "SectionHeader",
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			LayoutOrder = -1,
+			ZIndex = 8,
+			Parent = sectionFrame,
+		})
+		makeTextLabel(titleHolder, {
 			Name = "SectionTitle",
-			Size = UDim2.new(1, 0, 0, 25),
+			Position = UDim2.fromOffset(12, 2),
+			Size = UDim2.new(1, -24, 0, 20),
 			Font = Enum.Font.GothamBold,
 			Text = tostring(name),
 			TextColor3 = Theme.Text,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextSize = 15,
-			LayoutOrder = 0,
 			ZIndex = 8,
 		})
 	end
@@ -2607,6 +2935,7 @@ function SearchController.new(window, references, config)
 		_clearIcon = references.ClearIcon,
 		_enabled = config.ShowSearch ~= false,
 		_query = "",
+		_focused = false,
 		_updatingInput = false,
 		_entries = {},
 		_entryCounter = 0,
@@ -2614,6 +2943,21 @@ function SearchController.new(window, references, config)
 
 	self._container.Visible = self._enabled
 	window._searchEnabled = self._enabled
+
+	self._maid:Give(self._container.MouseEnter:Connect(function()
+		if not self._focused then
+			playTween(self._container, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
+			playTween(self._stroke, FAST_TWEEN_INFO, { Color = Theme.Stroke, Transparency = 0.25 })
+			setIconColor(self._icon, Theme.Text, FAST_TWEEN_INFO)
+		end
+	end))
+	self._maid:Give(self._container.MouseLeave:Connect(function()
+		if not self._focused then
+			playTween(self._container, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+			playTween(self._stroke, FAST_TWEEN_INFO, { Color = Theme.Stroke, Transparency = 0.72 })
+			setIconColor(self._icon, Theme.Subtext, FAST_TWEEN_INFO)
+		end
+	end))
 
 	self._maid:Give(self._input:GetPropertyChangedSignal("Text"):Connect(function()
 		if self._updatingInput then
@@ -2624,20 +2968,22 @@ function SearchController.new(window, references, config)
 	end))
 
 	self._maid:Give(self._input.Focused:Connect(function()
+		self._focused = true
 		playTween(self._container, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
 		playTween(self._stroke, FAST_TWEEN_INFO, {
 			Color = Theme.Text,
-			Transparency = 0.22,
+			Transparency = 0.12,
 		})
 		setIconColor(self._icon, Theme.Text, FAST_TWEEN_INFO)
 		window:_renderSearchResultsInternal(self._query)
 	end))
 
 	self._maid:Give(self._input.FocusLost:Connect(function(enterPressed)
+		self._focused = false
 		playTween(self._container, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
 		playTween(self._stroke, FAST_TWEEN_INFO, {
 			Color = Theme.Stroke,
-			Transparency = 0.62,
+			Transparency = 0.72,
 		})
 		setIconColor(self._icon, Theme.Subtext, FAST_TWEEN_INFO)
 		if enterPressed and window._searchResultCache and window._searchResultCache[1] then
@@ -2722,11 +3068,23 @@ function SearchController:SetVisible(visible)
 end
 
 function SearchController:Resize(width, offset)
-	self._container.Position = UDim2.new(0.5, offset, 0.5, 0)
-	self._container.Size = UDim2.fromOffset(width, SEARCH_BAR_HEIGHT)
-	local results = self._window._searchResults
-	results.Position = UDim2.new(0.5, offset, 0, TOPBAR_HEIGHT - 2)
-	results.Size = UDim2.new(0, width, 0, results.Visible and results.Size.Y.Offset or 0)
+	local horizontalOffset = offset or 0
+	if self._window._searchGroup then
+		local groupWidth = width + 44
+		self._window._searchGroup.Position = UDim2.new(0.5, horizontalOffset, 0.5, 0)
+		self._window._searchGroup.Size = UDim2.fromOffset(groupWidth, SEARCH_BAR_HEIGHT)
+		self._container.Position = UDim2.new(0, 44, 0.5, 0)
+		self._container.Size = UDim2.fromOffset(width, SEARCH_BAR_HEIGHT)
+		local results = self._window._searchResults
+		results.Position = UDim2.new(0.5, horizontalOffset + 22, 0, TOPBAR_HEIGHT - 2)
+		results.Size = UDim2.new(0, width, 0, results.Visible and results.Size.Y.Offset or 0)
+	else
+		self._container.Position = UDim2.new(0.5, horizontalOffset, 0.5, 0)
+		self._container.Size = UDim2.fromOffset(width, SEARCH_BAR_HEIGHT)
+		local results = self._window._searchResults
+		results.Position = UDim2.new(0.5, horizontalOffset, 0, TOPBAR_HEIGHT - 2)
+		results.Size = UDim2.new(0, width, 0, results.Visible and results.Size.Y.Offset or 0)
+	end
 end
 
 function SearchController:Destroy()
@@ -2769,6 +3127,14 @@ local function normalizeLoadingStages(stages)
 end
 
 function LoadingController.new(window, screenGui, config)
+	local defaultTitle = tostring(config.LoadingTitle or config.Title or "Spotify UI")
+	local defaultSubtitle = tostring(
+		config.LoadingSubtitle ~= nil and config.LoadingSubtitle
+			or (config.Subtitle ~= nil and config.Subtitle or "Modern Roblox interface")
+	)
+	local defaultText = tostring(config.LoadingText or "Preparing your interface")
+	local defaultIcon = tostring(config.LoadingIcon or "loader-circle")
+
 	local self = setmetatable({
 		_window = window,
 		_maid = Maid.new(),
@@ -2778,187 +3144,200 @@ function LoadingController.new(window, screenGui, config)
 		_finishing = false,
 		_destroyed = false,
 		_progress = 0,
+		_title = defaultTitle,
+		_subtitle = defaultSubtitle,
+		_defaultText = defaultText,
+		_iconName = defaultIcon,
+		_accentColor = config.LoadingColor or Theme.AccentHover,
 		_duration = math.max(tonumber(config.LoadingDuration) or DEFAULT_LOADING_DURATION, 0.35),
 		_stages = normalizeLoadingStages(config.LoadingStages),
 		_onComplete = config.LoadingCallback,
 		_animateWindow = config.AnimateOnStart ~= false,
 	}, LoadingController)
 
-	if not self._enabled then
-		return self
-	end
-
-	local accentColor = config.LoadingColor or Theme.Accent
+	local accentColor = self._accentColor
 	local backdropTransparency = math.clamp(tonumber(config.LoadingBackdropTransparency) or 1, 0, 1)
 	local overlay = create("Frame", {
 		Name = "LoadingScreen",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = config.LoadingBackdropColor or Color3.fromRGB(8, 8, 8),
+		BackgroundColor3 = config.LoadingBackdropColor or Color3.fromRGB(0, 0, 0),
 		BackgroundTransparency = backdropTransparency,
 		BorderSizePixel = 0,
-		Visible = true,
+		Visible = false,
 		Active = config.LoadingBlockInput ~= false,
 		ZIndex = 300,
 		Parent = screenGui,
 	})
 	self._maid:Give(overlay)
 
+	-- Authentic Spotify Encore Splash Card (exact 364x158 footprint, crisp #121212 surface)
 	local card = create("CanvasGroup", {
 		Name = "LoadingCard",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0.86, 0, 0, LOADING_CARD_HEIGHT),
-		BackgroundColor3 = Theme.PanelAlt,
+		Size = UDim2.new(0.84, 0, 0, LOADING_CARD_HEIGHT),
+		BackgroundColor3 = Theme.Panel,
 		BackgroundTransparency = 0,
-		GroupTransparency = 0,
+		GroupTransparency = 1,
 		BorderSizePixel = 0,
-		ClipsDescendants = false,
+		ClipsDescendants = true,
 		ZIndex = 302,
 		Parent = overlay,
 	})
-	addCorner(card, WINDOW_CORNER_RADIUS)
-	addGradient(card, Color3.fromRGB(29, 29, 29), Color3.fromRGB(17, 17, 17), 120)
-	addInsetStroke(card, WINDOW_CORNER_RADIUS, Theme.Outline, 0.42, 2, 303)
+	addCorner(card, RADIUS_LG)
+	local cardStroke = addStroke(card, Theme.Outline, 0.15, 1)
 	create("UISizeConstraint", {
-		MinSize = Vector2.new(300, LOADING_CARD_HEIGHT),
+		MinSize = Vector2.new(280, LOADING_CARD_HEIGHT),
 		MaxSize = Vector2.new(LOADING_CARD_WIDTH, LOADING_CARD_HEIGHT),
 		Parent = card,
 	})
 	local cardScale = create("UIScale", {
-		Scale = 0.96,
+		Scale = 0.95,
 		Parent = card,
 	})
 
+	-- Subtle neutral top ambient sheen matching the main Encore window
+	local cardWash = create("Frame", {
+		Name = "AmbientWash",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, 0, 0, 88),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		ZIndex = 303,
+		Parent = card,
+	})
+	addCorner(cardWash, RADIUS_LG)
+	create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(44, 44, 44)),
+			ColorSequenceKeypoint.new(1, Theme.Panel),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.68),
+			NumberSequenceKeypoint.new(0.7, 0.92),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Rotation = 90,
+		Parent = cardWash,
+	})
+
+	-- Refined circular dark emblem with vibrant Spotify green spinning icon
 	local iconBadge = create("Frame", {
 		Name = "IconBadge",
-		Position = UDim2.fromOffset(24, 24),
-		Size = UDim2.fromOffset(54, 54),
-		BackgroundColor3 = accentColor,
+		Position = UDim2.fromOffset(20, 20),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = Color3.fromRGB(28, 28, 28),
 		BorderSizePixel = 0,
 		ZIndex = 304,
 		Parent = card,
 	})
-	addCorner(iconBadge, 27)
-	addStroke(iconBadge, Theme.AccentHover, 0.38, 2)
-	addGradient(iconBadge, accentColor, Theme.AccentSoft, 135)
+	addCorner(iconBadge, RADIUS_PILL)
+	addStroke(iconBadge, Color3.fromRGB(48, 48, 48), 0.25, 1)
 
 	local loadingIcon = makeIcon(iconBadge, {
-		Icon = config.LoadingIcon or "loader-circle",
+		Icon = defaultIcon,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(25, 25),
-		Color = Theme.Text,
+		Size = UDim2.fromOffset(22, 22),
+		Color = accentColor,
 		ZIndex = 305,
 	})
 
-	makeTextLabel(card, {
-		Position = UDim2.fromOffset(94, 23),
-		Size = UDim2.new(1, -118, 0, 17),
+	local titleLabel = makeTextLabel(card, {
+		Name = "LoadingTitle",
+		Position = UDim2.fromOffset(76, 21),
+		Size = UDim2.new(1, -96, 0, 22),
 		Font = Enum.Font.GothamBold,
-		Text = "SPOTIFY UI LIBRARY",
-		TextColor3 = accentColor,
+		Text = defaultTitle,
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 10,
-		ZIndex = 304,
-	})
-	makeTextLabel(card, {
-		Position = UDim2.fromOffset(94, 42),
-		Size = UDim2.new(1, -118, 0, 28),
-		Font = Enum.Font.GothamBold,
-		Text = tostring(config.LoadingTitle or config.Title or "Spotify UI"),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 20,
+		TextSize = 17,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 304,
 	})
-	makeTextLabel(card, {
-		Position = UDim2.fromOffset(94, 68),
-		Size = UDim2.new(1, -118, 0, 18),
-		Text = tostring(config.LoadingSubtitle or "By @spectronal"),
+	local subtitleLabel = makeTextLabel(card, {
+		Name = "LoadingSubtitle",
+		Position = UDim2.fromOffset(76, 44),
+		Size = UDim2.new(1, -96, 0, 17),
+		Font = Enum.Font.Gotham,
+		Text = defaultSubtitle,
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 11,
+		TextSize = 12,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 304,
 	})
 
 	create("Frame", {
-		Position = UDim2.fromOffset(24, 100),
-		Size = UDim2.new(1, -48, 0, 1),
+		Name = "Divider",
+		Position = UDim2.fromOffset(20, 82),
+		Size = UDim2.new(1, -40, 0, 1),
 		BackgroundColor3 = Theme.Divider,
-		BackgroundTransparency = 0.32,
+		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
 		ZIndex = 304,
 		Parent = card,
 	})
 
 	local statusLabel = makeTextLabel(card, {
-		Position = UDim2.fromOffset(24, 117),
-		Size = UDim2.new(1, -104, 0, 18),
+		Name = "Status",
+		Position = UDim2.fromOffset(20, 96),
+		Size = UDim2.new(1, -92, 0, 18),
 		Font = Enum.Font.GothamMedium,
-		Text = tostring(config.LoadingText or "Preparing interface"),
+		Text = defaultText,
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 11,
+		TextSize = 12,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 304,
 	})
 	local percentageLabel = makeTextLabel(card, {
+		Name = "Percentage",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -24, 0, 117),
-		Size = UDim2.fromOffset(58, 18),
+		Position = UDim2.new(1, -20, 0, 96),
+		Size = UDim2.fromOffset(52, 18),
 		Font = Enum.Font.GothamBold,
 		Text = "0%",
 		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		TextSize = 11,
+		TextSize = 12,
 		ZIndex = 304,
 	})
 
 	local track = create("Frame", {
-		Position = UDim2.fromOffset(24, 145),
-		Size = UDim2.new(1, -48, 0, 7),
-		BackgroundColor3 = Theme.Track,
-		BackgroundTransparency = 0.25,
+		Name = "ProgressTrack",
+		Position = UDim2.fromOffset(20, 124),
+		Size = UDim2.new(1, -40, 0, 4),
+		BackgroundColor3 = Color3.fromRGB(56, 56, 56),
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
+		ClipsDescendants = false,
 		ZIndex = 304,
 		Parent = card,
 	})
-	addCorner(track, 4)
+	addCorner(track, RADIUS_PILL)
+
 	local fill = create("Frame", {
+		Name = "ProgressFill",
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = accentColor,
 		BorderSizePixel = 0,
 		ZIndex = 305,
 		Parent = track,
 	})
-	addCorner(fill, 4)
-	addGradient(fill, accentColor, Theme.AccentHover, 0)
+	addCorner(fill, RADIUS_PILL)
 
-	local shine = create("Frame", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.fromOffset(34, 7),
+	local progressKnob = create("Frame", {
+		Name = "ProgressKnob",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromOffset(8, 8),
 		BackgroundColor3 = Theme.Text,
-		BackgroundTransparency = 0.72,
 		BorderSizePixel = 0,
+		Visible = false,
 		ZIndex = 306,
-		Parent = fill,
+		Parent = track,
 	})
-	addCorner(shine, 4)
-	addGradient(shine, Color3.fromRGB(255, 255, 255), accentColor, 0)
-
-	makeTextLabel(card, {
-		Position = UDim2.fromOffset(24, 168),
-		Size = UDim2.new(1, -48, 0, 22),
-		Text = "Loading components, animations, and native controllers",
-		TextColor3 = Theme.Muted,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 10,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 304,
-	})
+	addCorner(progressKnob, RADIUS_PILL)
 
 	local progressValue = create("NumberValue", {
 		Name = "LoadingProgress",
@@ -2969,13 +3348,19 @@ function LoadingController.new(window, screenGui, config)
 		local progress = math.clamp(progressValue.Value, 0, 1)
 		self._progress = progress
 		fill.Size = UDim2.fromScale(progress, 1)
+		progressKnob.Position = UDim2.fromScale(progress, 0.5)
+		progressKnob.Visible = progress > 0.015 and progress < 0.995
 		percentageLabel.Text = string.format("%d%%", math.floor(progress * 100 + 0.5))
 	end))
 
 	self._overlay = overlay
 	self._card = card
+	self._cardStroke = cardStroke
 	self._cardScale = cardScale
+	self._iconBadge = iconBadge
 	self._icon = loadingIcon
+	self._titleLabel = titleLabel
+	self._subtitleLabel = subtitleLabel
 	self._statusLabel = statusLabel
 	self._percentageLabel = percentageLabel
 	self._progressValue = progressValue
@@ -2987,12 +3372,69 @@ function LoadingController:IsEnabled()
 	return self._enabled == true
 end
 
+function LoadingController:SetEnabled(enabled)
+	self._enabled = enabled == true
+	return self
+end
+
 function LoadingController:IsRunning()
 	return self._running == true and not self._destroyed
 end
 
 function LoadingController:GetProgress()
 	return self._progress or 0
+end
+
+function LoadingController:SetTitle(title)
+	self._title = tostring(title or "Spotify UI")
+	if self._titleLabel then
+		self._titleLabel.Text = self._title
+	end
+	return self
+end
+
+function LoadingController:SetSubtitle(subtitle)
+	self._subtitle = tostring(subtitle or "")
+	if self._subtitleLabel then
+		self._subtitleLabel.Text = self._subtitle
+		self._subtitleLabel.Visible = self._subtitle ~= ""
+	end
+	return self
+end
+
+function LoadingController:SetDefaultText(text)
+	self._defaultText = tostring(text or "Preparing your interface")
+	if self._statusLabel and not self._running then
+		self._statusLabel.Text = self._defaultText
+	end
+	return self
+end
+
+function LoadingController:SetDuration(duration)
+	self._duration = math.clamp(tonumber(duration) or DEFAULT_LOADING_DURATION, 0.35, 15)
+	return self
+end
+
+function LoadingController:SetIcon(iconName)
+	local nextName = tostring(iconName or "loader-circle")
+	if nextName == "" then
+		nextName = "loader-circle"
+	end
+	self._iconName = nextName
+	if self._iconBadge and self._iconBadge.Parent then
+		if self._icon then
+			self._icon:Destroy()
+		end
+		self._icon = makeIcon(self._iconBadge, {
+			Icon = nextName,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(22, 22),
+			Color = self._accentColor,
+			ZIndex = 305,
+		})
+	end
+	return self
 end
 
 function LoadingController:SetStatus(text)
@@ -3042,11 +3484,11 @@ function LoadingController:_tweenProgress(target, duration)
 	return playbackState ~= Enum.PlaybackState.Cancelled
 end
 
-function LoadingController:Play()
+function LoadingController:Play(forcePreview)
 	if self._destroyed or self._running then
 		return self
 	end
-	if not self._enabled then
+	if not self._enabled and forcePreview ~= true then
 		self._window:SetVisible(true, not self._animateWindow)
 		return self
 	end
@@ -3054,34 +3496,42 @@ function LoadingController:Play()
 	self._window:SetVisible(false, true)
 	self._running = true
 	self._finishing = false
-	self:SetProgress(0, "Preparing interface")
+	self:SetProgress(0, self._defaultText)
 	self._overlay.Visible = true
-	self._card.GroupTransparency = 0
-	self._cardScale.Scale = 0.96
+	self._card.GroupTransparency = 1
+	self._cardScale.Scale = 0.95
+	if self._cardStroke then
+		self._cardStroke.Transparency = 1
+	end
+	playTween(self._card, POP_TWEEN_INFO, { GroupTransparency = 0 })
 	playTween(self._cardScale, POP_TWEEN_INFO, { Scale = 1 })
+	if self._cardStroke then
+		playTween(self._cardStroke, POP_TWEEN_INFO, { Transparency = 0.15 })
+	end
 
 	self._animationMaid:Cleanup()
 	self._animationMaid = Maid.new()
 	self._animationMaid:Give(RunService.RenderStepped:Connect(function(deltaTime)
 		if self._icon and self._icon.Parent then
-			self._icon.Rotation = (self._icon.Rotation + deltaTime * 115) % 360
+			self._icon.Rotation = (self._icon.Rotation + deltaTime * 210) % 360
 		end
 	end))
 
 	task.spawn(function()
 		local previousProgress = 0
-		for _, stage in ipairs(self._stages) do
+		for index, stage in ipairs(self._stages) do
 			if self._destroyed or not self._running then
 				return
 			end
-			self:SetStatus(stage.Text)
+			local statusText = index == 1 and self._defaultText or stage.Text
+			self:SetStatus(statusText)
 			local distance = math.max(stage.Progress - previousProgress, 0.01)
 			local stageDuration = math.max(self._duration * distance, 0.08)
 			if not self:_tweenProgress(stage.Progress, stageDuration) then
 				return
 			end
 			previousProgress = stage.Progress
-			task.wait(0.035)
+			task.wait(0.03)
 		end
 		if not self._destroyed and self._running then
 			self:Finish(false)
@@ -3094,7 +3544,7 @@ function LoadingController:Finish(instant)
 	if self._destroyed or self._finishing then
 		return self
 	end
-	if not self._enabled then
+	if not self._overlay then
 		self._window:SetVisible(true, instant == true or not self._animateWindow)
 		return self
 	end
@@ -3103,7 +3553,6 @@ function LoadingController:Finish(instant)
 	self._running = false
 	self:_cancelActiveTween()
 	self:SetProgress(1, "Ready")
-	self._window:SetVisible(true, instant == true or not self._animateWindow)
 
 	local function complete()
 		if self._destroyed then
@@ -3113,6 +3562,7 @@ function LoadingController:Finish(instant)
 		self._card.GroupTransparency = 1
 		self._animationMaid:Cleanup()
 		self._finishing = false
+		self._window:SetVisible(true, instant == true or not self._animateWindow)
 		safeCallback(self._onComplete, self._window)
 	end
 
@@ -3121,13 +3571,17 @@ function LoadingController:Finish(instant)
 		return self
 	end
 
-	local cardTween =
-		playTween(self._card, TweenInfo.new(0.32, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-			GroupTransparency = 1,
-		})
-	playTween(self._cardScale, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		Scale = 0.975,
+	local cardTween = playTween(self._card, CLOSE_TWEEN_INFO, {
+		GroupTransparency = 1,
 	})
+	playTween(self._cardScale, CLOSE_TWEEN_INFO, {
+		Scale = 0.95,
+	})
+	if self._cardStroke then
+		playTween(self._cardStroke, CLOSE_TWEEN_INFO, {
+			Transparency = 1,
+		})
+	end
 	local connection
 	connection = cardTween.Completed:Connect(function()
 		if connection then
@@ -3168,7 +3622,7 @@ function WindowMethods:_clearSearchResultsInternal()
 	self._searchResultCache = {}
 	if self._searchResults then
 		self._searchResults.Visible = false
-		self._searchResults.Size = UDim2.new(0, self._searchBarWidth or 320, 0, 0)
+		self._searchResults.Size = UDim2.new(0, self._searchBarWidth or 340, 0, 0)
 	end
 end
 
@@ -3276,13 +3730,24 @@ function WindowMethods:_activateSearchResult(result)
 		end
 
 		if result.Root:IsA("Frame") then
-			local originalColor = result.Root.BackgroundColor3
-			playTween(result.Root, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.CardHover })
+			local restTransparency = result.Root:GetAttribute("RestTransparency")
+			if restTransparency == nil then
+				restTransparency = result.Root.BackgroundTransparency
+			end
+			local restColor = result.Root:GetAttribute("RestColor") or result.Root.BackgroundColor3
+
+			playTween(result.Root, FAST_TWEEN_INFO, {
+				BackgroundColor3 = Theme.CardPressed,
+				BackgroundTransparency = 0,
+			})
 			local resetTaskId
-			resetTaskId = self._maid:Give(task.delay(0.32, function()
+			resetTaskId = self._maid:Give(task.delay(0.45, function()
 				self._maid:Forget(resetTaskId)
 				if not self._destroyed and result.Root.Parent then
-					playTween(result.Root, TWEEN_INFO, { BackgroundColor3 = originalColor })
+					playTween(result.Root, TWEEN_INFO, {
+						BackgroundColor3 = restColor,
+						BackgroundTransparency = restTransparency,
+					})
 				end
 			end))
 		end
@@ -3305,82 +3770,85 @@ function WindowMethods:_renderSearchResultsInternal(query)
 	self._searchResultCache = results
 	local maximum = math.max(tonumber(self._maxSearchResults) or DEFAULT_SEARCH_RESULTS, 1)
 	local visibleCount = math.min(#results, maximum)
-	local rowHeight = 52
-	local panelHeight = math.min(visibleCount * rowHeight + 14, SEARCH_RESULTS_MAX_HEIGHT)
+	local rowHeight = 46
+	local panelHeight = math.min(visibleCount * (rowHeight + 2) + 12, SEARCH_RESULTS_MAX_HEIGHT)
 
 	if visibleCount == 0 then
 		local empty = makeTextLabel(self._searchResultsList, {
 			Name = "EmptySearch",
-			Size = UDim2.new(1, -8, 0, 48),
-			Font = Enum.Font.GothamMedium,
+			Size = UDim2.new(1, -4, 0, 44),
+			Font = Enum.Font.Gotham,
 			Text = "No results for “" .. tostring(query) .. "”",
 			TextColor3 = Theme.Subtext,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextSize = 12,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			ZIndex = 47,
+			ZIndex = 77,
 		})
 		create("UIPadding", {
-			PaddingLeft = UDim.new(0, 12),
-			PaddingRight = UDim.new(0, 12),
+			PaddingLeft = UDim.new(0, 10),
+			PaddingRight = UDim.new(0, 10),
 			Parent = empty,
 		})
-		visibleCount = 1
-		panelHeight = 62
+		panelHeight = 56
 	else
 		for index = 1, visibleCount do
 			local result = results[index]
 			local selectedResult = result
 			local row = makeTextButton(self._searchResultsList, {
 				Name = "SearchResult",
-				Size = UDim2.new(1, -8, 0, 46),
-				BackgroundColor3 = Theme.PanelAlt,
+				Size = UDim2.new(1, -4, 0, rowHeight),
+				BackgroundColor3 = Theme.PopoverHover,
+				BackgroundTransparency = 1,
 				Text = "",
 				LayoutOrder = index,
-				ZIndex = 47,
+				ZIndex = 77,
 			})
-			addCorner(row, CONTROL_CORNER_RADIUS)
-			local rowStroke = addInsetStroke(row, CONTROL_CORNER_RADIUS, Theme.Stroke, 0.82, 2, 49)
+			addCorner(row, RADIUS_SM)
 
 			makeTextLabel(row, {
-				Position = UDim2.fromOffset(12, 5),
-				Size = UDim2.new(1, -40, 0, 19),
+				Position = UDim2.fromOffset(10, 6),
+				Size = UDim2.new(1, -36, 0, 18),
 				Font = Enum.Font.GothamMedium,
 				Text = tostring(result.Title),
+				TextColor3 = Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextSize = 12,
+				TextSize = 13,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 50,
+				ZIndex = 78,
 			})
 			local pathText = result.Tab._name
 			if result.Section._name and result.Section._name ~= "" then
-				pathText ..= "  •  " .. result.Section._name
+				pathText ..= "  ·  " .. result.Section._name
 			end
 			makeTextLabel(row, {
-				Position = UDim2.fromOffset(12, 24),
-				Size = UDim2.new(1, -40, 0, 16),
+				Position = UDim2.fromOffset(10, 24),
+				Size = UDim2.new(1, -36, 0, 16),
+				Font = Enum.Font.Gotham,
 				Text = pathText,
 				TextColor3 = Theme.Subtext,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextSize = 10,
+				TextSize = 11,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 50,
+				ZIndex = 78,
 			})
-			makeIcon(row, {
+			local chevron = makeIcon(row, {
 				Icon = "chevron-right",
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(15, 15),
-				Color = Theme.Subtext,
-				ZIndex = 50,
+				Position = UDim2.new(1, -10, 0.5, 0),
+				Size = UDim2.fromOffset(14, 14),
+				Color = Theme.Muted,
+				ZIndex = 78,
 			})
 
-			bindInteractiveSurface(row, self._searchResultsMaid, row, rowStroke, nil, {
-				NormalColor = Theme.PanelAlt,
-				HoverColor = Theme.CardHover,
-				StrokeTransparency = 0.82,
-				HoverStrokeTransparency = 0.34,
-			})
+			self._searchResultsMaid:Give(row.MouseEnter:Connect(function()
+				playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
+				setIconColor(chevron, Theme.Text, FAST_TWEEN_INFO)
+			end))
+			self._searchResultsMaid:Give(row.MouseLeave:Connect(function()
+				playTween(row, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
+				setIconColor(chevron, Theme.Muted, FAST_TWEEN_INFO)
+			end))
 			self._searchResultsMaid:Give(row.MouseButton1Click:Connect(function()
 				self:_activateSearchResult(selectedResult)
 			end))
@@ -3388,7 +3856,7 @@ function WindowMethods:_renderSearchResultsInternal(query)
 	end
 
 	self._searchResults.Visible = true
-	self._searchResults.Size = UDim2.new(0, self._searchBarWidth or 320, 0, panelHeight)
+	self._searchResults.Size = UDim2.new(0, self._searchBarWidth or 340, 0, panelHeight)
 end
 
 function WindowMethods:_clearSearchResults()
@@ -3519,6 +3987,40 @@ function WindowMethods:SetSessionTimerVisible(visible)
 	return self
 end
 
+function WindowMethods:SetSessionTimerDuration(secondsOrFalse)
+	if secondsOrFalse == false or secondsOrFalse == nil then
+		self._sessionTimerDuration = nil
+	else
+		self._sessionTimerDuration = math.max(tonumber(secondsOrFalse) or 3600, 1)
+	end
+	local totalText = self._sessionTimerDuration and formatElapsedTime(self._sessionTimerDuration) or "Live"
+	if self._sessionTotalLabel then
+		self._sessionTotalLabel.Text = totalText
+	end
+	if self._miniSessionTotalLabel then
+		self._miniSessionTotalLabel.Text = totalText
+	end
+	self:_updateSessionTimer(self:GetSessionElapsed())
+	return self
+end
+
+function WindowMethods:GetSessionTimerDuration()
+	return self._sessionTimerDuration
+end
+
+function WindowMethods:SetAnimationsEnabled(enabled)
+	self._animationsEnabled = enabled == true
+	return self
+end
+
+function WindowMethods:AreAnimationsEnabled()
+	return self._animationsEnabled == true
+end
+
+function WindowMethods:IsOwner()
+	return isOwnerPlayer()
+end
+
 function WindowMethods:_updateSessionTimer(elapsed)
 	if self._destroyed or not self._sessionTimerFill then
 		return
@@ -3530,14 +4032,9 @@ function WindowMethods:_updateSessionTimer(elapsed)
 
 	self._sessionTimerFill.Size = UDim2.new(progress, 0, 1, 0)
 	self._sessionTimerKnob.Position = UDim2.new(progress, 0, 0.5, 0)
-	self._sessionTimerKnob.Visible = progress > 0.002
 
 	if self._miniSessionFill then
 		self._miniSessionFill.Size = UDim2.new(progress, 0, 1, 0)
-	end
-	if self._miniSessionKnob then
-		self._miniSessionKnob.Position = UDim2.new(progress, 0, 0.5, 0)
-		self._miniSessionKnob.Visible = progress > 0.002
 	end
 
 	local displayedSecond = math.floor(currentElapsed)
@@ -3566,7 +4063,6 @@ function WindowMethods:_clampToViewport(viewport, effectiveScale)
 	local maximumY = math.max(viewport.Y - halfSize.Y - 6, viewport.Y / 2)
 
 	center = Vector2.new(math.clamp(center.X, minimumX, maximumX), math.clamp(center.Y, minimumY, maximumY))
-
 	self._main.Position = UDim2.fromScale(center.X / math.max(viewport.X, 1), center.Y / math.max(viewport.Y, 1))
 end
 
@@ -3601,7 +4097,8 @@ function WindowMethods:_clampMiniPlayer(viewport)
 	)
 
 	self._miniPlayer.AnchorPoint = Vector2.new(1, 1)
-	self._miniPlayer.Position = UDim2.fromOffset(anchor.X, anchor.Y)
+	self._miniPlayer.Position =
+		UDim2.fromScale(anchor.X / math.max(currentViewport.X, 1), anchor.Y / math.max(currentViewport.Y, 1))
 end
 
 function WindowMethods:ResetMiniPlayerPosition()
@@ -3620,9 +4117,6 @@ function WindowMethods:_syncWindowLayers()
 
 	self._outline.Position = position
 	self._outline.Size = size
-
-	self._shadow.Position = UDim2.new(position.X.Scale, position.X.Offset, position.Y.Scale, position.Y.Offset + 6)
-	self._shadow.Size = UDim2.new(size.X.Scale, size.X.Offset + 12, size.Y.Scale, size.Y.Offset + 12)
 end
 
 function WindowMethods:_cancelVisibilityTweens()
@@ -3655,7 +4149,6 @@ function WindowMethods:_setLayerVisibility(visible)
 
 	self._main.Visible = showMain
 	self._outline.Visible = showMain
-	self._shadow.Visible = showMain
 	if self._miniPlayer then
 		self._miniPlayer.Visible = showMini
 	end
@@ -3667,7 +4160,6 @@ function WindowMethods:_cancelResponsiveTweens()
 	for _, tweenKey in ipairs({
 		"_responsiveMainTween",
 		"_responsiveOutlineTween",
-		"_responsiveShadowTween",
 		"_responsiveMiniTween",
 	}) do
 		local tween = self[tweenKey]
@@ -3728,7 +4220,9 @@ end
 function WindowMethods:SetTitle(title, subtitle)
 	self._titleLabel.Text = tostring(title or "Spotify UI")
 	if subtitle ~= nil then
-		self._subtitleLabel.Text = tostring(subtitle)
+		local sub = tostring(subtitle)
+		self._subtitleLabel.Text = sub
+		self._subtitleLabel.Visible = sub ~= ""
 	end
 	return self
 end
@@ -3787,11 +4281,9 @@ function WindowMethods:SetVisible(visible, instant)
 		self:_setLayerVisibility(isVisible)
 		self._main.GroupTransparency = isVisible and not self._minimized and 0 or 1
 		self._outlineStroke.Transparency = isVisible and not self._minimized and WINDOW_OUTLINE_TRANSPARENCY or 1
-		self._shadow.BackgroundTransparency = isVisible and not self._minimized and WINDOW_SHADOW_TRANSPARENCY or 1
 		self._miniPlayer.GroupTransparency = isVisible and self._minimized and 0 or 1
 		self._uiScale.Scale = mainTargetScale
 		self._outlineScale.Scale = mainTargetScale
-		self._shadowScale.Scale = mainTargetScale
 		self._miniScale.Scale = miniTargetScale
 		return self
 	end
@@ -3802,19 +4294,19 @@ function WindowMethods:SetVisible(visible, instant)
 	if self._minimized then
 		self._main.Visible = false
 		self._outline.Visible = false
-		self._shadow.Visible = false
 		self._miniPlayer.Visible = true
 
-		local target = isVisible and miniTargetScale or miniTargetScale * 0.955
+		local motionInfo = isVisible and POP_TWEEN_INFO or CLOSE_TWEEN_INFO
+		local target = isVisible and miniTargetScale or miniTargetScale * 0.94
 		if isVisible then
 			self._miniPlayer.GroupTransparency = 1
-			self._miniScale.Scale = miniTargetScale * 0.955
+			self._miniScale.Scale = miniTargetScale * 0.94
 		end
 
-		local groupTween = playTween(self._miniPlayer, FADE_TWEEN_INFO, {
+		local groupTween = playTween(self._miniPlayer, motionInfo, {
 			GroupTransparency = isVisible and 0 or 1,
 		})
-		local scaleTween = playTween(self._miniScale, POP_TWEEN_INFO, { Scale = target })
+		local scaleTween = playTween(self._miniScale, motionInfo, { Scale = target })
 		self._visibilityTweens = { groupTween, scaleTween }
 		local visibilityConnection
 		visibilityConnection = groupTween.Completed:Connect(function()
@@ -3839,36 +4331,30 @@ function WindowMethods:SetVisible(visible, instant)
 		return self
 	end
 
-	local scaleTo = isVisible and mainTargetScale or mainTargetScale * 0.965
+	-- Atomic synchronized fade + subtle scale (no nested CanvasGroups inside Main)
+	local motionInfo = isVisible and POP_TWEEN_INFO or CLOSE_TWEEN_INFO
+	local scaleTo = isVisible and mainTargetScale or mainTargetScale * 0.95
 	if isVisible then
 		self._main.GroupTransparency = 1
 		self._outlineStroke.Transparency = 1
-		self._shadow.BackgroundTransparency = 1
-		self._uiScale.Scale = mainTargetScale * 0.965
-		self._outlineScale.Scale = mainTargetScale * 0.965
-		self._shadowScale.Scale = mainTargetScale * 0.965
+		self._uiScale.Scale = mainTargetScale * 0.95
+		self._outlineScale.Scale = mainTargetScale * 0.95
 	end
 
-	local groupTween = playTween(self._main, FADE_TWEEN_INFO, {
+	local groupTween = playTween(self._main, motionInfo, {
 		GroupTransparency = isVisible and 0 or 1,
 	})
-	local outlineTween = playTween(self._outlineStroke, FADE_TWEEN_INFO, {
+	local outlineTween = playTween(self._outlineStroke, motionInfo, {
 		Transparency = isVisible and WINDOW_OUTLINE_TRANSPARENCY or 1,
 	})
-	local shadowTween = playTween(self._shadow, FADE_TWEEN_INFO, {
-		BackgroundTransparency = isVisible and WINDOW_SHADOW_TRANSPARENCY or 1,
-	})
-	local mainScaleTween = playTween(self._uiScale, POP_TWEEN_INFO, { Scale = scaleTo })
-	local outlineScaleTween = playTween(self._outlineScale, POP_TWEEN_INFO, { Scale = scaleTo })
-	local shadowScaleTween = playTween(self._shadowScale, POP_TWEEN_INFO, { Scale = scaleTo })
+	local mainScaleTween = playTween(self._uiScale, motionInfo, { Scale = scaleTo })
+	local outlineScaleTween = playTween(self._outlineScale, motionInfo, { Scale = scaleTo })
 
 	self._visibilityTweens = {
 		groupTween,
 		outlineTween,
-		shadowTween,
 		mainScaleTween,
 		outlineScaleTween,
-		shadowScaleTween,
 	}
 
 	local visibilityConnection
@@ -3891,7 +4377,6 @@ function WindowMethods:SetVisible(visible, instant)
 		else
 			self._uiScale.Scale = mainTargetScale
 			self._outlineScale.Scale = mainTargetScale
-			self._shadowScale.Scale = mainTargetScale
 		end
 	end)
 	self._visibilityConnection = visibilityConnection
@@ -3957,17 +4442,14 @@ function WindowMethods:SetMinimized(minimized, instant)
 
 		self._main.Visible = not targetMinimized
 		self._outline.Visible = not targetMinimized
-		self._shadow.Visible = not targetMinimized
 		self._miniPlayer.Visible = targetMinimized
 
 		self._main.GroupTransparency = targetMinimized and 1 or 0
 		self._outlineStroke.Transparency = targetMinimized and 1 or WINDOW_OUTLINE_TRANSPARENCY
-		self._shadow.BackgroundTransparency = targetMinimized and 1 or WINDOW_SHADOW_TRANSPARENCY
 		self._miniPlayer.GroupTransparency = targetMinimized and 0 or 1
 
 		self._uiScale.Scale = mainScale
 		self._outlineScale.Scale = mainScale
-		self._shadowScale.Scale = mainScale
 		self._miniScale.Scale = miniScale
 
 		if targetMinimized then
@@ -3977,19 +4459,15 @@ function WindowMethods:SetMinimized(minimized, instant)
 	end
 
 	if targetMinimized then
-		-- Hide every window layer in the same frame so no child remains
-		-- visible on its own while the mini player appears.
 		self._main.Visible = false
 		self._outline.Visible = false
-		self._shadow.Visible = false
 		self._main.GroupTransparency = 1
 		self._outlineStroke.Transparency = 1
-		self._shadow.BackgroundTransparency = 1
 
 		self:_clampMiniPlayer()
 		self._miniPlayer.Visible = true
 		self._miniPlayer.GroupTransparency = animate and 1 or 0
-		self._miniScale.Scale = animate and (miniScale * 0.9) or miniScale
+		self._miniScale.Scale = animate and (miniScale * 0.94) or miniScale
 
 		if not animate then
 			finish()
@@ -4014,22 +4492,17 @@ function WindowMethods:SetMinimized(minimized, instant)
 		end)
 		self._modeMaid:Give(connection)
 	else
-		-- The popup disappears as one unit and the window returns in the same frame. The only
-		-- remaining animation is a small scale pop with no mismatched fade.
 		self._miniPlayer.Visible = false
 		self._miniPlayer.GroupTransparency = 1
 
 		self._main.Visible = true
 		self._outline.Visible = true
-		self._shadow.Visible = true
 		self._main.GroupTransparency = 0
 		self._outlineStroke.Transparency = WINDOW_OUTLINE_TRANSPARENCY
-		self._shadow.BackgroundTransparency = WINDOW_SHADOW_TRANSPARENCY
 
 		local startScale = animate and (mainScale * 0.97) or mainScale
 		self._uiScale.Scale = startScale
 		self._outlineScale.Scale = startScale
-		self._shadowScale.Scale = startScale
 
 		if not animate then
 			finish()
@@ -4038,10 +4511,8 @@ function WindowMethods:SetMinimized(minimized, instant)
 
 		local mainTween = playTween(self._uiScale, POP_TWEEN_INFO, { Scale = mainScale })
 		local outlineTween = playTween(self._outlineScale, POP_TWEEN_INFO, { Scale = mainScale })
-		local shadowTween = playTween(self._shadowScale, POP_TWEEN_INFO, { Scale = mainScale })
 		self._modeMaid:Give(mainTween)
 		self._modeMaid:Give(outlineTween)
-		self._modeMaid:Give(shadowTween)
 
 		local connection
 		connection = mainTween.Completed:Connect(function()
@@ -4063,29 +4534,39 @@ end
 
 function WindowMethods:_setSettingsTabVisual(open)
 	local tab = self._settingsTab
-	if not tab or tab._destroyed then
-		return
+	if tab and not tab._destroyed then
+		playTween(tab._button, FAST_TWEEN_INFO, {
+			BackgroundColor3 = Theme.Selected,
+			BackgroundTransparency = open and 0 or 1,
+		})
+		tab._label.Font = open and Enum.Font.GothamBold or Enum.Font.GothamMedium
+		playTween(tab._label, FAST_TWEEN_INFO, {
+			TextColor3 = open and Theme.Text or Theme.Subtext,
+		})
+		setIconColor(tab._icon, open and Theme.AccentHover or tab._iconColor, FAST_TWEEN_INFO)
 	end
-	playTween(tab._button, FAST_TWEEN_INFO, {
-		BackgroundColor3 = open and Theme.Selected or Theme.Sidebar,
-	})
-	playTween(tab._label, FAST_TWEEN_INFO, {
-		TextColor3 = open and Theme.Text or Theme.Subtext,
-	})
-	playTween(tab._indicator, FAST_TWEEN_INFO, {
-		BackgroundTransparency = open and 0 or 1,
-		Size = open and UDim2.fromOffset(3, 24) or UDim2.fromOffset(3, 14),
-		Position = open and UDim2.fromOffset(0, 9) or UDim2.fromOffset(0, 14),
-	})
-	playTween(tab._stroke, FAST_TWEEN_INFO, {
-		Color = open and Theme.AccentSoft or Theme.Stroke,
-		Transparency = open and 0.72 or 1,
-	})
-	setIconColor(tab._icon, open and Theme.Text or tab._iconColor, FAST_TWEEN_INFO)
+
+	if self._bottomSettingsIcon then
+		setIconColor(self._bottomSettingsIcon, open and Theme.AccentHover or Theme.Subtext, FAST_TWEEN_INFO)
+	end
+	if self._bottomSettingsDot then
+		playTween(self._bottomSettingsDot, FAST_TWEEN_INFO, {
+			BackgroundTransparency = open and 0 or 1,
+		})
+	end
 end
 
 function WindowMethods:IsSettingsPanelVisible()
 	return self._settingsPanelOpen == true
+end
+
+function WindowMethods:_getContentTargetSize(open)
+	local sidebarWidth = self._sidebarWidth or 208
+	local panelWidth = self._settingsPanelWidth or SETTINGS_PANEL_MAX_WIDTH
+	if open and self._settingsDocked then
+		return UDim2.new(1, -(sidebarWidth + GUTTER + panelWidth + GUTTER), 1, 0)
+	end
+	return UDim2.new(1, -(sidebarWidth + GUTTER), 1, 0)
 end
 
 function WindowMethods:SetSettingsPanelVisible(visible, instant)
@@ -4114,7 +4595,7 @@ function WindowMethods:SetSettingsPanelVisible(visible, instant)
 		self._settingsPanelConnection:Disconnect()
 		self._settingsPanelConnection = nil
 	end
-	for _, key in ipairs({ "_settingsPanelTween", "_settingsBackdropTween" }) do
+	for _, key in ipairs({ "_settingsPanelTween", "_settingsBackdropTween", "_settingsContentTween" }) do
 		if self[key] then
 			self[key]:Cancel()
 			self[key] = nil
@@ -4122,26 +4603,40 @@ function WindowMethods:SetSettingsPanelVisible(visible, instant)
 	end
 
 	local panelWidth = self._settingsPanelWidth or SETTINGS_PANEL_MAX_WIDTH
-	local shownPosition = UDim2.new(1, -(panelWidth + 8), 0, 8)
-	local hiddenPosition = UDim2.new(1, 8, 0, 8)
+	local shownPosition = UDim2.new(1, -panelWidth, 0, 0)
+	local hiddenPosition = UDim2.new(1, GUTTER, 0, 0)
+	local contentTargetSize = self:_getContentTargetSize(open)
+	local useOverlayBackdrop = not self._settingsDocked
 	local animate = self._animationsEnabled and instant ~= true and self._visible
 
 	if not animate then
-		self._settingsBackdrop.Visible = open
-		self._settingsBackdrop.BackgroundTransparency = 1
+		self._settingsBackdrop.Visible = open and useOverlayBackdrop
+		self._settingsBackdrop.BackgroundTransparency = (open and useOverlayBackdrop) and 0.45 or 1
 		self._settingsPanel.Visible = open
 		self._settingsPanel.Position = open and shownPosition or hiddenPosition
+		self._content.Size = contentTargetSize
 		return self
 	end
 
-	self._settingsBackdrop.Visible = true
+	if useOverlayBackdrop then
+		self._settingsBackdrop.Visible = true
+	else
+		self._settingsBackdrop.Visible = false
+		self._settingsBackdrop.BackgroundTransparency = 1
+	end
+
 	self._settingsPanel.Visible = true
 	if open then
 		self._settingsPanel.Position = hiddenPosition
 	end
 
-	self._settingsBackdropTween = playTween(self._settingsBackdrop, FAST_TWEEN_INFO, {
-		BackgroundTransparency = 1,
+	if useOverlayBackdrop then
+		self._settingsBackdropTween = playTween(self._settingsBackdrop, FAST_TWEEN_INFO, {
+			BackgroundTransparency = open and 0.45 or 1,
+		})
+	end
+	self._settingsContentTween = playTween(self._content, TWEEN_INFO, {
+		Size = contentTargetSize,
 	})
 	self._settingsPanelTween = playTween(self._settingsPanel, TWEEN_INFO, {
 		Position = open and shownPosition or hiddenPosition,
@@ -4157,6 +4652,7 @@ function WindowMethods:SetSettingsPanelVisible(visible, instant)
 			self._settingsPanelConnection = nil
 			self._settingsPanelTween = nil
 			self._settingsBackdropTween = nil
+			self._settingsContentTween = nil
 		end
 		if self._destroyed or playbackState == Enum.PlaybackState.Cancelled then
 			return
@@ -4205,102 +4701,86 @@ function WindowMethods:_updateResponsiveScale(animated)
 
 	if not self._visibilityAnimating then
 		if animated and self._animationsEnabled and self._visible then
-			replaceTween(
-				self,
-				"_responsiveMainTween",
-				playTween(self._uiScale, TWEEN_INFO, {
-					Scale = effectiveScale,
-				})
-			)
+			replaceTween(self, "_responsiveMainTween", playTween(self._uiScale, TWEEN_INFO, { Scale = effectiveScale }))
 			replaceTween(
 				self,
 				"_responsiveOutlineTween",
-				playTween(self._outlineScale, TWEEN_INFO, {
-					Scale = effectiveScale,
-				})
-			)
-			replaceTween(
-				self,
-				"_responsiveShadowTween",
-				playTween(self._shadowScale, TWEEN_INFO, {
-					Scale = effectiveScale,
-				})
+				playTween(self._outlineScale, TWEEN_INFO, { Scale = effectiveScale })
 			)
 			replaceTween(
 				self,
 				"_responsiveMiniTween",
-				playTween(self._miniScale, TWEEN_INFO, {
-					Scale = miniEffectiveScale,
-				})
+				playTween(self._miniScale, TWEEN_INFO, { Scale = miniEffectiveScale })
 			)
 		else
 			self._uiScale.Scale = effectiveScale
 			self._outlineScale.Scale = effectiveScale
-			self._shadowScale.Scale = effectiveScale
 			self._miniScale.Scale = miniEffectiveScale
 		end
 	end
 	self._notificationScale.Scale = 1
 
-	local logicalViewportWidth = viewport.X / math.max(effectiveScale, 0.01)
-	local compact = logicalViewportWidth < 820
-	local sidebarWidth = compact and 184 or math.clamp(self._baseSize.X * 0.225, 198, 224)
+	local windowLogicalWidth = self._baseSize.X
+	local compact = windowLogicalWidth < 780
+	local sidebarWidth = compact and 176 or math.clamp(math.floor(windowLogicalWidth * 0.215), 192, 218)
+	self._sidebarWidth = sidebarWidth
+	self._settingsDocked = not compact
+
 	local nowPlayingHeight = 0
 	if self._nowPlayingVisible then
 		nowPlayingHeight = self._sessionTimerVisible and NOW_PLAYING_HEIGHT or NOW_PLAYING_COMPACT_HEIGHT
 	end
 
-	self._sidebar.Size = UDim2.new(0, sidebarWidth, 1, -nowPlayingHeight)
-	self._content.Position = UDim2.fromOffset(sidebarWidth, 0)
-	self._content.Size = UDim2.new(1, -sidebarWidth, 1, -nowPlayingHeight)
-	self._nowPlaying.Position = UDim2.new(0, 0, 1, -nowPlayingHeight)
-	self._nowPlaying.Size = UDim2.new(1, 0, 0, nowPlayingHeight)
-	self._sidebarDivider.Position = UDim2.fromOffset(sidebarWidth - 1, 0)
-	self._sidebarDivider.Size = UDim2.new(0, 1, 1, -nowPlayingHeight)
-	self._sidebarBottomPatch.Visible = self._nowPlayingVisible
+	-- Body container sits cleanly between full-width Topbar and full-width NowPlaying bar
+	local bodyBottomPad = self._nowPlayingVisible and nowPlayingHeight or GUTTER
+	self._body.Position = UDim2.fromOffset(GUTTER, TOPBAR_HEIGHT)
+	self._body.Size = UDim2.new(1, -GUTTER * 2, 1, -(TOPBAR_HEIGHT + bodyBottomPad))
 
-	if self._sessionTimerVisible then
-		self._gameStatus.AnchorPoint = Vector2.new(1, 0)
-		self._gameStatus.Position = UDim2.new(1, -18, 0, 18)
-	else
-		self._gameStatus.AnchorPoint = Vector2.new(1, 0.5)
-		self._gameStatus.Position = UDim2.new(1, -18, 0.5, 0)
-	end
+	self._sidebar.Position = UDim2.fromOffset(0, 0)
+	self._sidebar.Size = UDim2.new(0, sidebarWidth, 1, 0)
 
-	local windowLogicalWidth = self._baseSize.X
-	local showGameStatus = self._nowPlayingVisible and windowLogicalWidth >= 860
-	self._gameStatus.Visible = showGameStatus
-	self._scaleControls.Visible = self._nowPlayingVisible
-	local gameTextWidth = math.max(math.floor(windowLogicalWidth * 0.5 - 190), 118)
-	self._gameNameLabel.Size = UDim2.fromOffset(gameTextWidth, 25)
-	self._gameCreatorLabel.Size = UDim2.fromOffset(gameTextWidth, 20)
-
-	local contentLogicalWidth = math.max(self._baseSize.X - sidebarWidth, 240)
 	local panelWidth = math.clamp(
-		contentLogicalWidth * (compact and 0.72 or 0.46),
-		math.min(SETTINGS_PANEL_MIN_WIDTH, contentLogicalWidth - 16),
-		math.min(SETTINGS_PANEL_MAX_WIDTH, contentLogicalWidth - 16)
+		math.floor(windowLogicalWidth * (compact and 0.42 or 0.295)),
+		SETTINGS_PANEL_MIN_WIDTH,
+		SETTINGS_PANEL_MAX_WIDTH
 	)
 	self._settingsPanelWidth = panelWidth
-	self._settingsViewport.Position = UDim2.fromOffset(0, 0)
-	self._settingsViewport.Size = UDim2.fromScale(1, 1)
-	self._settingsBackdrop.Size = UDim2.fromScale(1, 1)
-	self._settingsPanel.Size = UDim2.new(0, panelWidth, 1, -16)
-	self._settingsPanel.Position = self._settingsPanelOpen and UDim2.new(1, -(panelWidth + 8), 0, 8)
-		or UDim2.new(1, 8, 0, 8)
 
-	local showTopbarTitle = contentLogicalWidth >= 650
-	self._currentTabLabel.Visible = showTopbarTitle
-	self._topbarAccent.Visible = showTopbarTitle
-	local searchWidth = math.clamp(contentLogicalWidth - 180, 160, 360)
-	local searchOffset = showTopbarTitle and 12 or -12
+	self._content.Position = UDim2.fromOffset(sidebarWidth + GUTTER, 0)
+	self._content.Size = self:_getContentTargetSize(self._settingsPanelOpen)
+
+	self._settingsPanel.Size = UDim2.new(0, panelWidth, 1, 0)
+	self._settingsPanel.Position = self._settingsPanelOpen and UDim2.new(1, -panelWidth, 0, 0)
+		or UDim2.new(1, GUTTER, 0, 0)
+	self._settingsBackdrop.Visible = self._settingsPanelOpen and not self._settingsDocked
+	self._settingsBackdrop.BackgroundTransparency = (self._settingsPanelOpen and not self._settingsDocked) and 0.45
+		or 1
+
+	self._nowPlaying.Position = UDim2.new(0, 0, 1, -nowPlayingHeight)
+	self._nowPlaying.Size = UDim2.new(1, 0, 0, nowPlayingHeight)
+
+	-- Center timeline width scales gracefully with window width
+	local timelineWidth = math.clamp(math.floor(windowLogicalWidth * 0.36), 210, 380)
+	if self._sessionTimerContainer then
+		self._sessionTimerContainer.Size = UDim2.fromOffset(timelineWidth, 42)
+	end
+
+	-- Keep game info text cleanly bounded before center timeline
+	local leftZoneMax = math.max(math.floor((windowLogicalWidth - timelineWidth) * 0.5) - 96, 108)
+	self._gameNameLabel.Size = UDim2.fromOffset(leftZoneMax, 20)
+	self._gameCreatorLabel.Size = UDim2.fromOffset(leftZoneMax - 18, 16)
+
+	-- Topbar centered Home + Search bar width (never collides with brand left or window buttons right)
+	local searchWidth = math.clamp(math.floor(windowLogicalWidth * 0.36), 210, 360)
 	self._searchBarWidth = searchWidth
 	if self._searchController then
-		self._searchController:Resize(searchWidth, searchOffset)
+		self._searchController:Resize(searchWidth, 0)
 	else
-		self._searchContainer.Position = UDim2.new(0.5, searchOffset, 0.5, 0)
+		self._searchGroup.Position = UDim2.fromScale(0.5, 0.5)
+		self._searchGroup.Size = UDim2.fromOffset(searchWidth + 44, SEARCH_BAR_HEIGHT)
+		self._searchContainer.Position = UDim2.new(0, 44, 0.5, 0)
 		self._searchContainer.Size = UDim2.fromOffset(searchWidth, SEARCH_BAR_HEIGHT)
-		self._searchResults.Position = UDim2.new(0.5, searchOffset, 0, TOPBAR_HEIGHT - 2)
+		self._searchResults.Position = UDim2.new(0.5, 22, 0, TOPBAR_HEIGHT - 2)
 		self._searchResults.Size =
 			UDim2.new(0, searchWidth, 0, self._searchResults.Visible and self._searchResults.Size.Y.Offset or 0)
 	end
@@ -4344,89 +4824,74 @@ function WindowMethods:CreateTab(nameOrConfig, iconOverride)
 	local buttonParent = isSettings and self._settingsTabsContainer or self._tabsContainer
 	local tabButton = makeTextButton(buttonParent, {
 		Name = "TabButton_" .. tabName,
-		Size = UDim2.new(1, 0, 0, 42),
-		BackgroundColor3 = Theme.Sidebar,
+		Size = UDim2.new(1, 0, 0, 38),
+		BackgroundColor3 = Theme.Selected,
+		BackgroundTransparency = 1,
 		Text = "",
 		LayoutOrder = isSettings and 1 or (#self._tabs + 1),
-		ZIndex = 6,
+		ZIndex = 7,
 	})
-	addCorner(tabButton, CONTROL_CORNER_RADIUS)
-	-- The outline sits 2 px inside so the 2 px UIStroke is not
-	-- clipped by the sidebar container or the button scale tween.
-	local tabStroke, tabBorder = addInsetStroke(tabButton, CONTROL_CORNER_RADIUS, Theme.Stroke, 1, 2, 7)
-	local tabScale = create("UIScale", {
-		Scale = 1,
-		Parent = tabButton,
-	})
-
-	local indicator = create("Frame", {
-		Position = UDim2.fromOffset(0, 9),
-		Size = UDim2.fromOffset(3, 24),
-		BackgroundColor3 = Theme.Accent,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 10,
-		Parent = tabButton,
-	})
-	addCorner(indicator, 2)
+	addCorner(tabButton, RADIUS_MD)
 
 	local tabIcon, iconIsImage = makeIcon(tabButton, {
 		Icon = tabConfig.Icon or "circle",
 		InstanceName = "Icon",
-		Position = UDim2.fromOffset(14, 11),
-		Size = UDim2.fromOffset(20, 20),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(18, 18),
 		Color = tabConfig.IconColor or Theme.Subtext,
 		ZIndex = 8,
 	})
 
 	local tabLabel = makeTextLabel(tabButton, {
-		Position = UDim2.fromOffset(44, 0),
-		Size = UDim2.new(1, -56, 1, 0),
+		Name = "Label",
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(1, -50, 1, 0),
 		Font = Enum.Font.GothamMedium,
 		Text = tabName,
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 14,
+		TextSize = 13,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 8,
 	})
 
 	local pageParent = isSettings and self._settingsPageContainer or self._pageContainer
-	local page = create("CanvasGroup", {
+	-- Plain Frame (not nested CanvasGroup) so Main.GroupTransparency fades every component atomically
+	local page = create("Frame", {
 		Name = "Page_" .. tabName,
-		Position = isSettings and UDim2.fromOffset(0, 0) or UDim2.fromOffset(0, 8),
+		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		GroupTransparency = isSettings and 0 or 1,
 		Visible = isSettings,
-		ZIndex = isSettings and 64 or 5,
+		ZIndex = isSettings and 34 or 7,
 		Parent = pageParent,
 	})
 
 	local scroll = create("ScrollingFrame", {
 		Name = "Scroll",
-		Size = UDim2.new(1, -8, 1, 0),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarImageColor3 = Theme.Subtext,
-		ScrollBarImageTransparency = 0.58,
+		ScrollBarImageColor3 = Theme.Muted,
+		ScrollBarImageTransparency = 0.45,
 		ScrollBarThickness = 3,
-		ZIndex = isSettings and 64 or 5,
+		ZIndex = isSettings and 34 or 7,
 		Parent = page,
 	})
 	create("UIPadding", {
-		PaddingTop = UDim.new(0, isSettings and 8 or 14),
+		PaddingTop = UDim.new(0, isSettings and 4 or 6),
 		PaddingBottom = UDim.new(0, 18),
-		PaddingLeft = UDim.new(0, 14),
-		PaddingRight = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, isSettings and 6 or 10),
+		PaddingRight = UDim.new(0, isSettings and 10 or 14),
 		Parent = scroll,
 	})
 	create("UIListLayout", {
-		Padding = UDim.new(0, 12),
+		Padding = UDim.new(0, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = scroll,
 	})
@@ -4435,14 +4900,10 @@ function WindowMethods:CreateTab(nameOrConfig, iconOverride)
 		_window = self,
 		_name = tabName,
 		_button = tabButton,
-		_indicator = indicator,
 		_icon = tabIcon,
 		_iconIsImage = iconIsImage,
 		_iconColor = tabConfig.IconColor or Theme.Subtext,
 		_label = tabLabel,
-		_stroke = tabStroke,
-		_border = tabBorder,
-		_scale = tabScale,
 		_page = page,
 		_scroll = scroll,
 		_sections = {},
@@ -4454,41 +4915,33 @@ function WindowMethods:CreateTab(nameOrConfig, iconOverride)
 	tabMaid:Give(tabButton)
 	tabMaid:Give(page)
 
-	local function updateTabIconColor(color)
-		setIconColor(tab._icon, color)
-	end
-
 	tabMaid:Give(tabButton.MouseEnter:Connect(function()
 		if self._currentTab ~= tab and not (isSettings and self._settingsPanelOpen) then
-			playTween(tabButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Card })
-			playTween(tabLabel, FAST_TWEEN_INFO, { TextColor3 = Theme.Text })
-			playTween(tabStroke, FAST_TWEEN_INFO, {
-				Color = Theme.Stroke,
-				Transparency = 0.78,
+			playTween(tabButton, FAST_TWEEN_INFO, {
+				BackgroundColor3 = Theme.Card,
+				BackgroundTransparency = 0,
 			})
-			playTween(tabScale, FAST_TWEEN_INFO, { Scale = 1 })
-			updateTabIconColor(Theme.Text)
+			playTween(tabLabel, FAST_TWEEN_INFO, { TextColor3 = Theme.Text })
+			setIconColor(tab._icon, Theme.Text, FAST_TWEEN_INFO)
 		end
 	end))
 
 	tabMaid:Give(tabButton.MouseLeave:Connect(function()
 		if self._currentTab ~= tab and not (isSettings and self._settingsPanelOpen) then
-			playTween(tabButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Sidebar })
+			playTween(tabButton, FAST_TWEEN_INFO, {
+				BackgroundTransparency = 1,
+			})
 			playTween(tabLabel, FAST_TWEEN_INFO, { TextColor3 = Theme.Subtext })
-			playTween(tabStroke, FAST_TWEEN_INFO, { Transparency = 1 })
-			playTween(tabScale, FAST_TWEEN_INFO, { Scale = 1 })
-			updateTabIconColor(tabConfig.IconColor or Theme.Subtext)
+			setIconColor(tab._icon, tab._iconColor, FAST_TWEEN_INFO)
 		end
 	end))
 
-	tabMaid:Give(tabButton.MouseButton1Down:Connect(function()
-		playTween(tabScale, FAST_TWEEN_INFO, { Scale = 0.985 })
-	end))
-	tabMaid:Give(tabButton.MouseButton1Up:Connect(function()
-		playTween(tabScale, FAST_TWEEN_INFO, { Scale = 1 })
-	end))
 	tabMaid:Give(tabButton.MouseButton1Click:Connect(function()
-		self:SelectTab(tab)
+		if isSettings then
+			self:ToggleSettingsPanel()
+		else
+			self:SelectTab(tab)
+		end
 	end))
 
 	table.insert(self._tabs, tab)
@@ -4522,7 +4975,7 @@ function WindowMethods:SelectTab(tabOrName)
 		return true
 	end
 
-	if self._settingsPanelOpen then
+	if self._settingsPanelOpen and not self._settingsDocked then
 		self:SetSettingsPanelVisible(false)
 	end
 
@@ -4532,45 +4985,28 @@ function WindowMethods:SelectTab(tabOrName)
 			tab._page.Visible = selected
 
 			if selected then
-				tab._page.GroupTransparency = self._animationsEnabled and 1 or 0
-				tab._page.Position = self._animationsEnabled and UDim2.fromOffset(0, 9) or UDim2.fromOffset(0, 0)
+				tab._page.Position = self._animationsEnabled and UDim2.fromOffset(0, 6) or UDim2.fromOffset(0, 0)
 				if self._animationsEnabled then
-					playTween(tab._page, FADE_TWEEN_INFO, {
-						GroupTransparency = 0,
+					playTween(tab._page, FAST_TWEEN_INFO, {
 						Position = UDim2.fromOffset(0, 0),
 					})
 				end
 			end
 
+			tab._label.Font = selected and Enum.Font.GothamBold or Enum.Font.GothamMedium
 			playTween(tab._button, FAST_TWEEN_INFO, {
-				BackgroundColor3 = selected and Theme.Selected or Theme.Sidebar,
+				BackgroundColor3 = Theme.Selected,
+				BackgroundTransparency = selected and 0 or 1,
 			})
 			playTween(tab._label, FAST_TWEEN_INFO, {
 				TextColor3 = selected and Theme.Text or Theme.Subtext,
 			})
-			playTween(tab._indicator, FAST_TWEEN_INFO, {
-				BackgroundTransparency = selected and 0 or 1,
-				Size = selected and UDim2.fromOffset(3, 24) or UDim2.fromOffset(3, 14),
-				Position = selected and UDim2.fromOffset(0, 9) or UDim2.fromOffset(0, 14),
-			})
-			playTween(tab._stroke, FAST_TWEEN_INFO, {
-				Color = selected and Theme.AccentSoft or Theme.Stroke,
-				Transparency = selected and 0.72 or 1,
-			})
-			playTween(tab._scale, FAST_TWEEN_INFO, { Scale = 1 })
-
-			setIconColor(tab._icon, selected and Theme.Text or tab._iconColor, FAST_TWEEN_INFO)
+			setIconColor(tab._icon, selected and Theme.AccentHover or tab._iconColor, FAST_TWEEN_INFO)
 		end
 	end
 
 	self._currentTab = target
 	self._currentTabLabel.Text = target._name
-	self._topbarAccent.Size = UDim2.fromOffset(12, 2)
-	self._topbarAccent.BackgroundTransparency = 0.72
-	playTween(self._topbarAccent, POP_TWEEN_INFO, {
-		Size = UDim2.fromOffset(34, 2),
-		BackgroundTransparency = 0.16,
-	})
 	return true
 end
 
@@ -4586,16 +5022,162 @@ function WindowMethods:_createSettingsTab()
 		_Internal = true,
 	})
 
-	local shortcutsSection = settingsTab:CreateSection("Interface")
-	self._settingsKeybindPicker = shortcutsSection:CreateKeybindPicker({
-		Text = "Open / close menu",
-		Description = "Click, then press a key. Backspace or Delete clears the shortcut.",
+	local interfaceSection = settingsTab:CreateSection("Interface")
+	self._settingsKeybindPicker = interfaceSection:CreateKeybindPicker({
+		Text = "Toggle menu",
+		Description = "Click and press a key. Backspace clears.",
 		BindToWindow = true,
 	})
+
+	interfaceSection:CreateToggle({
+		Text = "Animations",
+		Description = "Smooth window and control transitions.",
+		Default = self._animationsEnabled,
+		Callback = function(enabled)
+			self:SetAnimationsEnabled(enabled)
+		end,
+	})
+
+	interfaceSection:CreateToggle({
+		Text = "Search bar",
+		Description = "Show the global search bar in the topbar.",
+		Default = self._searchEnabled,
+		Callback = function(enabled)
+			self:SetSearchVisible(enabled)
+		end,
+	})
+
+	interfaceSection:CreateToggle({
+		Text = "Now playing bar",
+		Description = "Show the bottom experience and scale bar.",
+		Default = self._nowPlayingVisible,
+		Callback = function(enabled)
+			self:SetNowPlayingVisible(enabled)
+		end,
+	})
+
+	interfaceSection:CreateToggle({
+		Text = "Session timer",
+		Description = "Show elapsed time in the bottom bar.",
+		Default = self._sessionTimerVisible,
+		Callback = function(enabled)
+			self:SetSessionTimerVisible(enabled)
+		end,
+	})
+
+	local durationPresets = {
+		["15 min"] = 900,
+		["30 min"] = 1800,
+		["1 hour"] = 3600,
+		["2 hours"] = 7200,
+		["No limit"] = false,
+	}
+	local initialDurationLabel = "1 hour"
+	if self._sessionTimerDuration == nil then
+		initialDurationLabel = "No limit"
+	elseif self._sessionTimerDuration == 900 then
+		initialDurationLabel = "15 min"
+	elseif self._sessionTimerDuration == 1800 then
+		initialDurationLabel = "30 min"
+	elseif self._sessionTimerDuration == 7200 then
+		initialDurationLabel = "2 hours"
+	end
+
+	interfaceSection:CreateDropdown({
+		Text = "Session duration",
+		Options = { "15 min", "30 min", "1 hour", "2 hours", "No limit" },
+		Default = initialDurationLabel,
+		Callback = function(choice)
+			local preset = durationPresets[choice]
+			if preset ~= nil then
+				self:SetSessionTimerDuration(preset)
+			end
+		end,
+	})
+
+	interfaceSection:CreateButton({
+		Text = "Reset session timer",
+		Description = "Restarts the elapsed session counter.",
+		Callback = function()
+			self:ResetSessionTimer()
+		end,
+	})
+
+	-- Owner-only Loading screen customization section
+	if isOwnerPlayer() and self._loadingController then
+		local loading = self._loadingController
+		local loadingSection = settingsTab:CreateSection("Loading (Owner)")
+
+		loadingSection:CreateToggle({
+			Text = "Show loading",
+			Description = "Enable splash screen before revealing UI.",
+			Default = loading:IsEnabled(),
+			Callback = function(enabled)
+				loading:SetEnabled(enabled)
+			end,
+		})
+
+		loadingSection:CreateInput({
+			Text = "Loading title",
+			Placeholder = "Splash title...",
+			Default = loading._title,
+			Callback = function(text)
+				loading:SetTitle(text ~= "" and text or self._titleLabel.Text)
+			end,
+		})
+
+		loadingSection:CreateInput({
+			Text = "Loading subtitle",
+			Placeholder = "Splash subtitle...",
+			Default = loading._subtitle,
+			Callback = function(text)
+				loading:SetSubtitle(text)
+			end,
+		})
+
+		loadingSection:CreateInput({
+			Text = "Loading text",
+			Placeholder = "Initial status text...",
+			Default = loading._defaultText,
+			Callback = function(text)
+				loading:SetDefaultText(text ~= "" and text or "Preparing your interface")
+			end,
+		})
+
+		loadingSection:CreateSlider({
+			Text = "Loading duration",
+			Min = 0.5,
+			Max = 8,
+			Default = math.clamp(loading._duration, 0.5, 8),
+			Increment = 0.1,
+			Suffix = "s",
+			Callback = function(seconds)
+				loading:SetDuration(seconds)
+			end,
+		})
+
+		loadingSection:CreateInput({
+			Text = "Loading icon",
+			Placeholder = "loader-circle",
+			Default = loading._iconName,
+			Callback = function(iconName)
+				loading:SetIcon(iconName)
+			end,
+		})
+
+		loadingSection:CreateButton({
+			Text = "Preview loading screen",
+			Description = "Replays the splash screen with current settings.",
+			Callback = function()
+				loading:Play(true)
+			end,
+		})
+	end
 
 	return settingsTab
 end
 
+-- Redesigned Spotify Encore Toast: compact, borderless elevated #282828 surface, high-contrast white CTA pill
 function WindowMethods:Notify(config)
 	config = normalizeConfig(config, "Content")
 	if self._destroyed then
@@ -4614,16 +5196,17 @@ function WindowMethods:Notify(config)
 	local actionCallback = config.ActionCallback or config.Callback
 	local titleText = tostring(config.Title or style.Title)
 	local contentText = tostring(config.Content or config.Text or "Notification")
-	local toastHeight = actionText and 126 or 104
 	local camera = Workspace.CurrentCamera
 	local viewportWidth = camera and camera.ViewportSize.X or 1280
-	local toastWidth = math.clamp(viewportWidth - 36, 280, NOTIFICATION_WIDTH)
+	local maxToastWidth = actionText and (NOTIFICATION_WIDTH + 24) or NOTIFICATION_WIDTH
+	local toastWidth = math.clamp(viewportWidth - 36, 270, maxToastWidth)
+	local toastHeight = actionText and 76 or 66
 
 	self._notificationCounter += 1
 
 	local slot = create("Frame", {
 		Name = "NotificationSlot",
-		Size = UDim2.fromOffset(toastWidth, toastHeight + 12),
+		Size = UDim2.fromOffset(toastWidth, toastHeight + 6),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
@@ -4635,7 +5218,7 @@ function WindowMethods:Notify(config)
 
 	local toast = create("CanvasGroup", {
 		Name = "Notification",
-		Position = UDim2.fromOffset(34, 0),
+		Position = UDim2.fromOffset(24, 0),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -4645,102 +5228,87 @@ function WindowMethods:Notify(config)
 		Parent = slot,
 	})
 	local toastScale = create("UIScale", {
-		Scale = 0.965,
+		Scale = 0.97,
 		Parent = toast,
 	})
-
-	local shadow = create("Frame", {
-		Name = "Shadow",
-		Position = UDim2.fromOffset(4, 7),
-		Size = UDim2.new(1, -8, 1, -12),
-		BackgroundColor3 = Theme.Shadow,
-		BackgroundTransparency = 0.42,
-		BorderSizePixel = 0,
-		ZIndex = 202,
-		Parent = toast,
-	})
-	addCorner(shadow, NOTIFICATION_CORNER_RADIUS + 2)
 
 	local surface = create("Frame", {
 		Name = "Surface",
-		Position = UDim2.fromOffset(4, 2),
-		Size = UDim2.new(1, -8, 1, -12),
-		BackgroundColor3 = Theme.PanelAlt,
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, 0, 1, -4),
+		BackgroundColor3 = Theme.Popover,
 		BorderSizePixel = 0,
-		ClipsDescendants = false,
+		ClipsDescendants = true,
 		Active = true,
 		ZIndex = 203,
 		Parent = toast,
 	})
-	addCorner(surface, NOTIFICATION_CORNER_RADIUS)
-	addGradient(surface, Color3.fromRGB(31, 31, 31), Color3.fromRGB(17, 17, 17), 120)
-	local surfaceStroke = addInsetStroke(surface, NOTIFICATION_CORNER_RADIUS, style.Color, 0.48, 2, 204)
+	addCorner(surface, RADIUS_MD)
+	local surfaceStroke = addStroke(surface, Theme.Stroke, 0.35, 1)
 
-	local accentGlow = create("Frame", {
-		Name = "AccentGlow",
-		Position = UDim2.fromOffset(14, 14),
-		Size = UDim2.fromOffset(42, 42),
+	local iconChip = create("Frame", {
+		Name = "IconChip",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, -1),
+		Size = UDim2.fromOffset(32, 32),
 		BackgroundColor3 = style.SoftColor,
-		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
 		ZIndex = 205,
 		Parent = surface,
 	})
-	addCorner(accentGlow, 21)
-	addStroke(accentGlow, style.Color, 0.46, 2)
+	addCorner(iconChip, RADIUS_PILL)
 
-	local statusIcon = makeIcon(accentGlow, {
+	local statusIcon = makeIcon(iconChip, {
 		Icon = style.Icon,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(20, 20),
+		Size = UDim2.fromOffset(16, 16),
 		Color = style.Color,
 		ZIndex = 206,
 	})
 
-	local typeLabel = makeTextLabel(surface, {
-		Position = UDim2.fromOffset(68, 13),
-		Size = UDim2.new(1, -116, 0, 14),
-		Font = Enum.Font.GothamBold,
-		Text = string.upper(notificationType),
-		TextColor3 = style.Color,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 9,
-		ZIndex = 205,
-	})
+	local actionButtonWidth = actionText and math.clamp(#actionText * 8 + 26, 68, 112) or 0
+	local rightReserved = actionText and (actionButtonWidth + 52) or 40
+
 	local titleLabel = makeTextLabel(surface, {
-		Position = UDim2.fromOffset(68, 28),
-		Size = UDim2.new(1, -116, 0, 21),
+		Name = "Title",
+		Position = UDim2.fromOffset(54, actionText and 13 or 11),
+		Size = UDim2.new(1, -(54 + rightReserved), 0, 18),
 		Font = Enum.Font.GothamBold,
 		Text = titleText,
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 14,
+		TextSize = 13,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 205,
 	})
+
 	local contentLabel = makeTextLabel(surface, {
-		Position = UDim2.fromOffset(68, 51),
-		Size = actionText and UDim2.new(1, -220, 0, 48) or UDim2.new(1, -92, 0, 38),
+		Name = "Content",
+		Position = UDim2.fromOffset(54, actionText and 32 or 30),
+		Size = UDim2.new(1, -(54 + rightReserved), 0, 30),
+		Font = Enum.Font.Gotham,
 		Text = contentText,
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		TextSize = 11,
+		TextSize = 12,
 		TextWrapped = true,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 205,
 	})
 
 	local closeButton = makeTextButton(surface, {
-		Position = UDim2.new(1, -38, 0, 8),
-		Size = UDim2.fromOffset(30, 30),
-		BackgroundColor3 = Theme.Card,
-		BackgroundTransparency = 0.45,
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundColor3 = Theme.PopoverHover,
+		BackgroundTransparency = 1,
 		Text = "",
 		ZIndex = 208,
 	})
-	addCorner(closeButton, 15)
-	local closeStroke = addStroke(closeButton, Theme.Stroke, 0.78, 2)
+	addCorner(closeButton, RADIUS_PILL)
 	local closeIcon = makeIcon(closeButton, {
 		Icon = "x",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4753,41 +5321,43 @@ function WindowMethods:Notify(config)
 	local actionButton
 	if actionText then
 		actionButton = makeTextButton(surface, {
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -14, 1, -18),
-			Size = UDim2.fromOffset(math.clamp(#actionText * 8 + 32, 82, 142), 30),
-			BackgroundColor3 = style.Color,
+			Name = "Action",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -40, 0.5, -1),
+			Size = UDim2.fromOffset(actionButtonWidth, 28),
+			BackgroundColor3 = Theme.Text,
+			Font = Enum.Font.GothamBold,
 			Text = actionText,
-			TextColor3 = notificationType == "Warning" and Theme.Background or Theme.Text,
-			TextSize = 11,
+			TextColor3 = Theme.Background,
+			TextSize = 12,
 			ZIndex = 208,
 		})
-		addCorner(actionButton, 15)
-		addStroke(actionButton, style.Color, 0.28, 2)
+		addCorner(actionButton, RADIUS_PILL)
 	end
 
+	-- Ultra-thin 2px progress line inset cleanly inside rounded corners (never bleeds square)
 	local progressTrack = create("Frame", {
+		Name = "ProgressTrack",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 14, 1, -10),
-		Size = UDim2.new(1, -28, 0, 3),
+		Position = UDim2.new(0, 8, 1, -2),
+		Size = UDim2.new(1, -16, 0, 2),
 		BackgroundColor3 = Theme.Track,
-		BackgroundTransparency = persistent and 1 or 0.52,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		ZIndex = 205,
-		Parent = surface,
-	})
-	addCorner(progressTrack, 2)
-	local progress = create("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = style.Color,
-		BackgroundTransparency = persistent and 1 or 0,
+		BackgroundTransparency = persistent and 1 or 0.65,
 		BorderSizePixel = 0,
 		ZIndex = 206,
+		Parent = surface,
+	})
+	addCorner(progressTrack, RADIUS_PILL)
+	local progress = create("Frame", {
+		Name = "ProgressFill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = style.Color,
+		BackgroundTransparency = persistent and 1 or 0.15,
+		BorderSizePixel = 0,
+		ZIndex = 207,
 		Parent = progressTrack,
 	})
-	addCorner(progress, 2)
-	addGradient(progress, style.Color, style.Color:Lerp(Theme.Text, 0.22), 0)
+	addCorner(progress, RADIUS_PILL)
 
 	local api = {}
 	local timerConnection
@@ -4796,18 +5366,32 @@ function WindowMethods:Notify(config)
 			return
 		end
 		dismissed = true
+		closeButton.Active = false
+		if actionButton then
+			actionButton.Active = false
+		end
 		if timerConnection then
 			timerConnection:Disconnect()
 			timerConnection = nil
 		end
-		local tween = playTween(toast, FADE_TWEEN_INFO, {
+
+		slot.ClipsDescendants = true
+		local fadeTween = playTween(toast, CLOSE_TWEEN_INFO, {
 			GroupTransparency = 1,
-			Position = UDim2.fromOffset(42, 0),
+			Position = UDim2.fromOffset(22, 0),
 		})
-		playTween(toastScale, FAST_TWEEN_INFO, { Scale = 0.965 })
-		toastMaid:Give(tween)
+		local scaleTween = playTween(toastScale, CLOSE_TWEEN_INFO, { Scale = 0.94 })
+		local strokeTween = playTween(surfaceStroke, CLOSE_TWEEN_INFO, { Transparency = 1 })
+		local collapseTween = playTween(slot, TWEEN_INFO, {
+			Size = UDim2.fromOffset(toastWidth, 0),
+		})
+		toastMaid:Give(fadeTween)
+		toastMaid:Give(scaleTween)
+		toastMaid:Give(strokeTween)
+		toastMaid:Give(collapseTween)
+
 		local connection
-		connection = tween.Completed:Connect(function()
+		connection = collapseTween.Completed:Connect(function()
 			if connection then
 				connection:Disconnect()
 			end
@@ -4833,30 +5417,22 @@ function WindowMethods:Notify(config)
 		contentLabel.Text = tostring(value)
 	end
 
-	bindInteractiveSurface(closeButton, toastMaid, closeButton, closeStroke, nil, {
-		NormalColor = Theme.Card,
-		HoverColor = Theme.CardHover,
-		PressedColor = Theme.Danger,
-		StrokeTransparency = 0.78,
-		HoverStrokeTransparency = 0.4,
-		HoverStrokeColor = Theme.Danger,
+	bindIconButton(closeButton, toastMaid, closeIcon, {
+		HoverBg = Theme.PopoverHover,
+		PressedBg = Theme.CardPressed,
+		NormalIcon = Theme.Subtext,
+		HoverIcon = Theme.Text,
 	})
 	toastMaid:Give(closeButton.MouseButton1Click:Connect(function()
 		dismiss("CloseButton")
 	end))
-	toastMaid:Give(closeButton.MouseEnter:Connect(function()
-		setIconColor(closeIcon, Theme.Text, FAST_TWEEN_INFO)
-	end))
-	toastMaid:Give(closeButton.MouseLeave:Connect(function()
-		setIconColor(closeIcon, Theme.Subtext, FAST_TWEEN_INFO)
-	end))
 
 	if actionButton then
 		toastMaid:Give(actionButton.MouseEnter:Connect(function()
-			playTween(actionButton, FAST_TWEEN_INFO, { BackgroundColor3 = style.Color:Lerp(Theme.Text, 0.12) })
+			playTween(actionButton, FAST_TWEEN_INFO, { BackgroundColor3 = Color3.fromRGB(235, 235, 235) })
 		end))
 		toastMaid:Give(actionButton.MouseLeave:Connect(function()
-			playTween(actionButton, FAST_TWEEN_INFO, { BackgroundColor3 = style.Color })
+			playTween(actionButton, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Text })
 		end))
 		toastMaid:Give(actionButton.MouseButton1Click:Connect(function()
 			safeCallback(actionCallback, api)
@@ -4868,24 +5444,12 @@ function WindowMethods:Notify(config)
 
 	toastMaid:Give(surface.MouseEnter:Connect(function()
 		paused = true
-		playTween(surfaceStroke, FAST_TWEEN_INFO, {
-			Color = style.Color,
-			Transparency = 0.22,
-		})
-		playTween(accentGlow, FAST_TWEEN_INFO, {
-			BackgroundTransparency = 0,
-		})
-		setIconColor(statusIcon, style.Color:Lerp(Theme.Text, 0.16), FAST_TWEEN_INFO)
+		playTween(surfaceStroke, FAST_TWEEN_INFO, { Transparency = 0.18 })
+		setIconColor(statusIcon, style.Color:Lerp(Theme.Text, 0.12), FAST_TWEEN_INFO)
 	end))
 	toastMaid:Give(surface.MouseLeave:Connect(function()
 		paused = false
-		playTween(surfaceStroke, FAST_TWEEN_INFO, {
-			Color = style.Color,
-			Transparency = 0.48,
-		})
-		playTween(accentGlow, FAST_TWEEN_INFO, {
-			BackgroundTransparency = 0.08,
-		})
+		playTween(surfaceStroke, FAST_TWEEN_INFO, { Transparency = 0.38 })
 		setIconColor(statusIcon, style.Color, FAST_TWEEN_INFO)
 	end))
 
@@ -4946,7 +5510,6 @@ function Library:SetLucideLibrary(lucide)
 	if lucide ~= nil then
 		assert(isLucideLibrary(lucide), "SetLucideLibrary expects the table returned by lucide-roblox")
 	end
-
 	LucideState.Library = lucide
 	LucideState.Attempted = true
 	clearLucideCache()
@@ -4969,8 +5532,6 @@ function Library:ReloadLucide(sourceUrl)
 	return loadLucideLibrary(sourceUrl or LucideState.SourceUrl)
 end
 
--- Backward-compatible aliases from v2.0.0. These now accept only the actual
--- lucide-roblox library instead of attempting to infer arbitrary provider shapes.
 function Library:SetIconProvider(provider)
 	return self:SetLucideLibrary(provider)
 end
@@ -4984,7 +5545,6 @@ function Library:CreateWindow(config)
 	if config.Lucide ~= nil then
 		self:SetLucideLibrary(config.Lucide)
 	elseif config.IconProvider ~= nil then
-		-- Compatibility with v2.0.0; the value must be a lucide-roblox library.
 		self:SetLucideLibrary(config.IconProvider)
 	elseif config.LucideUrl ~= nil then
 		self:ReloadLucide(config.LucideUrl)
@@ -5011,6 +5571,7 @@ function Library:CreateWindow(config)
 		baseSize = Vector2.new(940, 590)
 	end
 	baseSize = Vector2.new(math.clamp(baseSize.X, 720, 1280), math.clamp(baseSize.Y, 460, 820))
+
 	local sessionTimerVisible = config.ShowSessionTimer ~= false
 	local sessionTimerDuration
 	if config.SessionTimerDuration == false then
@@ -5043,21 +5604,7 @@ function Library:CreateWindow(config)
 		Parent = parent,
 	})
 
-	local shadow = create("Frame", {
-		Name = "WindowShadow",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 6),
-		Size = UDim2.fromOffset(baseSize.X + 12, baseSize.Y + 12),
-		BackgroundColor3 = Theme.Shadow,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 1,
-		Parent = screenGui,
-	})
-	addCorner(shadow, WINDOW_CORNER_RADIUS + 5)
-
-	-- The outline lives on its own layer at exactly the window size.
-	-- This avoids a filled frame and uneven outline thickness.
+	-- Subtle 1px outer frame hairline separating the #000000 canvas from dark game backgrounds
 	local outline = create("Frame", {
 		Name = "WindowOutline",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -5068,9 +5615,10 @@ function Library:CreateWindow(config)
 		ZIndex = 90,
 		Parent = screenGui,
 	})
-	addCorner(outline, WINDOW_CORNER_RADIUS)
+	addCorner(outline, RADIUS_LG)
 	local outlineStroke = addStroke(outline, Theme.Outline, 1, 1)
 
+	-- True Spotify Encore outer canvas: pure #000000 with 8px gutters around floating #121212 panels
 	local main = create("CanvasGroup", {
 		Name = "Main",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -5083,248 +5631,124 @@ function Library:CreateWindow(config)
 		ZIndex = 3,
 		Parent = screenGui,
 	})
-	addCorner(main, WINDOW_CORNER_RADIUS)
-	addGradient(main, Color3.fromRGB(18, 18, 18), Color3.fromRGB(12, 12, 12), 90)
+	addCorner(main, RADIUS_LG)
 
-	local uiScale = create("UIScale", {
-		Scale = 1,
-		Parent = main,
-	})
-	local outlineScale = create("UIScale", {
-		Scale = 1,
-		Parent = outline,
-	})
-	local shadowScale = create("UIScale", {
-		Scale = 1,
-		Parent = shadow,
-	})
+	local uiScale = create("UIScale", { Scale = 1, Parent = main })
+	local outlineScale = create("UIScale", { Scale = 1, Parent = outline })
 
-	local sidebar = create("Frame", {
-		Name = "Sidebar",
-		Size = UDim2.new(0, 220, 1, -initialNowPlayingHeight),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Parent = main,
-	})
-
-	-- ClipsDescendants uses a rectangular clip. The surfaces below paint
-	-- only the correct outer corners without relying on rounded clipping.
-	local sidebarSurface = create("Frame", {
-		Name = "Surface",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Sidebar,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Parent = sidebar,
-	})
-	addCorner(sidebarSurface, WINDOW_CORNER_RADIUS)
-	create("Frame", {
-		Name = "SquareRight",
-		Position = UDim2.new(1, -WINDOW_CORNER_RADIUS, 0, 0),
-		Size = UDim2.new(0, WINDOW_CORNER_RADIUS, 1, 0),
-		BackgroundColor3 = Theme.Sidebar,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Parent = sidebarSurface,
-	})
-	local sidebarBottomPatch = create("Frame", {
-		Name = "SquareBottom",
-		Position = UDim2.new(0, 0, 1, -WINDOW_CORNER_RADIUS),
-		Size = UDim2.new(1, 0, 0, WINDOW_CORNER_RADIUS),
-		BackgroundColor3 = Theme.Sidebar,
-		BorderSizePixel = 0,
-		Visible = config.ShowNowPlaying ~= false,
-		ZIndex = 3,
-		Parent = sidebarSurface,
-	})
-
-	local titleLabel = makeTextLabel(sidebar, {
-		Position = UDim2.fromOffset(18, 17),
-		Size = UDim2.new(1, -36, 0, 27),
-		Font = Enum.Font.GothamBold,
-		Text = tostring(config.Title or "Spotify UI"),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 20,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 5,
-	})
-
-	local subtitleLabel = makeTextLabel(sidebar, {
-		Position = UDim2.fromOffset(18, 46),
-		Size = UDim2.new(1, -36, 0, 18),
-		Text = tostring(config.Subtitle or "Roblox UI Library"),
-		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 11,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 5,
-	})
-
-	local tabsContainer = create("ScrollingFrame", {
-		Name = "Tabs",
-		Position = UDim2.fromOffset(12, SIDEBAR_HEADER_HEIGHT),
-		Size = UDim2.new(1, -24, 1, -(SIDEBAR_HEADER_HEIGHT + SETTINGS_AREA_HEIGHT)),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarImageColor3 = Theme.Subtext,
-		ScrollBarImageTransparency = 0.68,
-		ScrollBarThickness = 2,
-		ZIndex = 5,
-		Parent = sidebar,
-	})
-	create("UIListLayout", {
-		Padding = UDim.new(0, 6),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = tabsContainer,
-	})
-
-	create("Frame", {
-		Name = "SettingsDivider",
-		Position = UDim2.new(0, 16, 1, -64),
-		Size = UDim2.new(1, -32, 0, 1),
-		BackgroundColor3 = Theme.Divider,
-		BackgroundTransparency = 0.48,
-		BorderSizePixel = 0,
-		ZIndex = 5,
-		Parent = sidebar,
-	})
-
-	local settingsTabsContainer = create("Frame", {
-		Name = "SettingsTab",
-		Position = UDim2.new(0, 12, 1, -54),
-		Size = UDim2.new(1, -24, 0, 42),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 5,
-		Parent = sidebar,
-	})
-	create("UIListLayout", {
-		Padding = UDim.new(0, 0),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = settingsTabsContainer,
-	})
-
-	local content = create("Frame", {
-		Name = "Content",
-		Position = UDim2.fromOffset(220, 0),
-		Size = UDim2.new(1, -220, 1, -initialNowPlayingHeight),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Parent = main,
-	})
-
-	local sidebarDivider = create("Frame", {
-		Name = "SidebarDivider",
-		Position = UDim2.fromOffset(219, 0),
-		Size = UDim2.new(0, 1, 1, -initialNowPlayingHeight),
-		BackgroundColor3 = Theme.Divider,
-		BackgroundTransparency = 0.58,
-		BorderSizePixel = 0,
-		ZIndex = 19,
-		Parent = main,
-	})
-
+	-- =====================================================================
+	-- FULL-WIDTH TOPBAR (transparent over Main's rounded #000000 canvas -> zero corner bleed)
+	-- =====================================================================
 	local topbar = create("Frame", {
 		Name = "Topbar",
+		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.new(1, 0, 0, TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 4,
-		Parent = content,
+		ZIndex = 15,
+		Parent = main,
 	})
-	local topbarSurface = create("Frame", {
-		Name = "Surface",
+
+	local dragHandle = create("Frame", {
+		Name = "DragHandle",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.BackgroundAlt,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 4,
-		Parent = topbar,
-	})
-	addCorner(topbarSurface, WINDOW_CORNER_RADIUS)
-	create("Frame", {
-		Name = "SquareLeft",
-		Size = UDim2.new(0, WINDOW_CORNER_RADIUS, 1, 0),
-		BackgroundColor3 = Theme.BackgroundAlt,
-		BorderSizePixel = 0,
-		ZIndex = 4,
-		Parent = topbarSurface,
-	})
-	create("Frame", {
-		Name = "SquareBottom",
-		Position = UDim2.new(0, 0, 1, -WINDOW_CORNER_RADIUS),
-		Size = UDim2.new(1, 0, 0, WINDOW_CORNER_RADIUS),
-		BackgroundColor3 = Theme.BackgroundAlt,
-		BorderSizePixel = 0,
-		ZIndex = 4,
-		Parent = topbarSurface,
-	})
-	create("Frame", {
-		Name = "BottomDivider",
-		Position = UDim2.new(0, 14, 1, -1),
-		Size = UDim2.new(1, -28, 0, 1),
-		BackgroundColor3 = Theme.Divider,
-		BackgroundTransparency = 0.72,
-		BorderSizePixel = 0,
-		ZIndex = 5,
+		Active = true,
+		ZIndex = 15,
 		Parent = topbar,
 	})
 
-	local currentTabLabel = makeTextLabel(topbar, {
-		Position = UDim2.fromOffset(18, -3),
-		Size = UDim2.fromOffset(156, TOPBAR_HEIGHT),
+	-- Clean monochrome left brand title (authentic Spotify Desktop restraint)
+	local initialSubtitle = config.Subtitle ~= nil and tostring(config.Subtitle) or ""
+	local hasSubtitle = initialSubtitle ~= ""
+	local titleLabel = makeTextLabel(topbar, {
+		Name = "WindowTitle",
+		Position = UDim2.fromOffset(16, hasSubtitle and 9 or 0),
+		Size = hasSubtitle and UDim2.fromOffset(200, 19) or UDim2.fromOffset(200, TOPBAR_HEIGHT),
 		Font = Enum.Font.GothamBold,
-		Text = "",
+		Text = tostring(config.Title or "Spotify UI"),
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 19,
+		TextSize = 15,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 5,
+		ZIndex = 17,
 	})
 
-	local topbarAccent = create("Frame", {
-		Position = UDim2.fromOffset(18, TOPBAR_HEIGHT - 13),
-		Size = UDim2.fromOffset(34, 2),
-		BackgroundColor3 = Theme.Accent,
-		BackgroundTransparency = 0.16,
+	local subtitleLabel = makeTextLabel(topbar, {
+		Name = "WindowSubtitle",
+		Position = UDim2.fromOffset(16, 29),
+		Size = UDim2.fromOffset(200, 15),
+		Font = Enum.Font.Gotham,
+		Text = initialSubtitle,
+		TextColor3 = Theme.Muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 11,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Visible = hasSubtitle,
+		ZIndex = 17,
+	})
+
+	-- Centered Spotify Encore Home circle + Search Pill group
+	local initialSearchWidth = math.clamp(math.floor(baseSize.X * 0.36), 210, 360)
+	local searchGroup = create("Frame", {
+		Name = "SearchGroup",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(initialSearchWidth + 44, SEARCH_BAR_HEIGHT),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 6,
+		ZIndex = 17,
 		Parent = topbar,
 	})
-	addCorner(topbarAccent, 1)
 
-	local initialSearchWidth = math.clamp(baseSize.X * 0.34, 250, 360)
+	local homeButton = makeTextButton(searchGroup, {
+		Name = "HomeButton",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(36, 36),
+		BackgroundColor3 = Color3.fromRGB(31, 31, 31),
+		Text = "",
+		ZIndex = 18,
+	})
+	addCorner(homeButton, RADIUS_PILL)
+	local homeButtonIcon = makeIcon(homeButton, {
+		Icon = "home",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(17, 17),
+		Color = Theme.Text,
+		ZIndex = 19,
+	})
+
 	local searchContainer = create("Frame", {
 		Name = "SearchBar",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, -18, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 44, 0.5, 0),
 		Size = UDim2.fromOffset(initialSearchWidth, SEARCH_BAR_HEIGHT),
-		BackgroundColor3 = Theme.Input,
+		BackgroundColor3 = Color3.fromRGB(31, 31, 31),
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Visible = config.ShowSearch ~= false,
-		ZIndex = 10,
-		Parent = topbar,
+		ZIndex = 18,
+		Parent = searchGroup,
 	})
-	addCorner(searchContainer, SEARCH_BAR_HEIGHT / 2)
-	local searchStroke = addInsetStroke(searchContainer, SEARCH_BAR_HEIGHT / 2, Theme.Stroke, 0.62, 2, 11)
-	addGradient(searchContainer, Color3.fromRGB(40, 40, 40), Color3.fromRGB(31, 31, 31), 90)
+	addCorner(searchContainer, RADIUS_PILL)
+	local searchStroke = addStroke(searchContainer, Theme.Stroke, 0.72, 1)
 
 	local searchIcon = makeIcon(searchContainer, {
 		Icon = "search",
-		Position = UDim2.fromOffset(14, 10),
-		Size = UDim2.fromOffset(18, 18),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 13, 0.5, 0),
+		Size = UDim2.fromOffset(16, 16),
 		Color = Theme.Subtext,
-		ZIndex = 12,
+		ZIndex = 19,
 	})
 
 	local searchBox = create("TextBox", {
 		Name = "SearchInput",
-		Position = UDim2.fromOffset(40, 0),
-		Size = UDim2.new(1, -78, 1, 0),
+		Position = UDim2.fromOffset(38, 0),
+		Size = UDim2.new(1, -72, 1, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
@@ -5333,21 +5757,22 @@ function Library:CreateWindow(config)
 		PlaceholderText = tostring(config.SearchPlaceholder or "What do you want to find?"),
 		Text = "",
 		TextColor3 = Theme.Text,
-		TextSize = 12,
+		TextSize = 13,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 12,
+		ZIndex = 19,
 		Parent = searchContainer,
 	})
 
 	local searchClearButton = makeTextButton(searchContainer, {
+		Name = "ClearSearch",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -9, 0.5, 0),
-		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(22, 22),
 		BackgroundTransparency = 1,
 		Text = "",
 		Visible = false,
-		ZIndex = 13,
+		ZIndex = 20,
 	})
 	local searchClearIcon = makeIcon(searchClearButton, {
 		Icon = "x",
@@ -5355,155 +5780,406 @@ function Library:CreateWindow(config)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(14, 14),
 		Color = Theme.Subtext,
-		ZIndex = 14,
+		ZIndex = 21,
 	})
 
+	-- Search results popover parented to Main so it never clips against Sidebar or Content
 	local searchResults = create("Frame", {
 		Name = "SearchResults",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, -18, 0, TOPBAR_HEIGHT - 2),
+		Position = UDim2.new(0.5, 22, 0, TOPBAR_HEIGHT - 2),
 		Size = UDim2.fromOffset(initialSearchWidth, 0),
-		BackgroundColor3 = Theme.Sidebar,
+		BackgroundColor3 = Theme.Popover,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Visible = false,
-		ZIndex = 45,
-		Parent = content,
+		ZIndex = 75,
+		Parent = main,
 	})
-	addCorner(searchResults, PANEL_CORNER_RADIUS)
-	addInsetStroke(searchResults, PANEL_CORNER_RADIUS, Theme.Outline, 0.32, 2, 48)
-	addGradient(searchResults, Color3.fromRGB(27, 27, 27), Color3.fromRGB(18, 18, 18), 90)
+	addCorner(searchResults, RADIUS_MD)
+	addStroke(searchResults, Color3.fromRGB(64, 64, 64), 0.22, 1)
 
 	local searchResultsList = create("ScrollingFrame", {
 		Name = "Results",
-		Position = UDim2.fromOffset(7, 7),
-		Size = UDim2.new(1, -14, 1, -14),
+		Position = UDim2.fromOffset(6, 6),
+		Size = UDim2.new(1, -12, 1, -12),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarImageColor3 = Theme.Subtext,
-		ScrollBarImageTransparency = 0.55,
-		ScrollBarThickness = 2,
-		ZIndex = 46,
+		ScrollBarImageColor3 = Theme.Muted,
+		ScrollBarImageTransparency = 0.45,
+		ScrollBarThickness = 3,
+		ZIndex = 76,
 		Parent = searchResults,
 	})
 	create("UIListLayout", {
-		Padding = UDim.new(0, 6),
+		Padding = UDim.new(0, 2),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = searchResultsList,
 	})
 
-	local dragHandle = create("Frame", {
-		Name = "DragHandle",
-		Size = UDim2.new(1, -104, 1, 0),
-		BackgroundTransparency = 1,
-		Active = true,
-		ZIndex = 6,
-		Parent = topbar,
-	})
-
-	local scaleMinus = makeTextButton(topbar, {
-		Position = UDim2.new(1, -190, 0.5, -16),
-		Size = UDim2.fromOffset(32, 32),
-		BackgroundColor3 = Theme.Card,
-		Text = "",
-		Visible = false,
-		ZIndex = 7,
-	})
-	addCorner(scaleMinus, 16)
-	local scaleMinusStroke = addStroke(scaleMinus, Theme.Stroke, 0.78, 1)
-	local scaleMinusScale = create("UIScale", { Scale = 1, Parent = scaleMinus })
-	local scaleMinusIcon = makeIcon(scaleMinus, {
-		Icon = "minus",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(15, 15),
-		Color = Theme.Subtext,
-		ZIndex = 8,
-	})
-
-	local scaleLabel = makeTextLabel(topbar, {
-		Position = UDim2.new(1, -154, 0.5, -16),
-		Size = UDim2.fromOffset(56, 32),
-		Font = Enum.Font.GothamBold,
-		Text = "100%",
-		TextColor3 = Theme.Subtext,
-		TextSize = 11,
-		Visible = false,
-		ZIndex = 7,
-	})
-
-	local scalePlus = makeTextButton(topbar, {
-		Position = UDim2.new(1, -94, 0.5, -16),
-		Size = UDim2.fromOffset(32, 32),
-		BackgroundColor3 = Theme.Card,
-		Text = "",
-		Visible = false,
-		ZIndex = 7,
-	})
-	addCorner(scalePlus, 16)
-	local scalePlusStroke = addStroke(scalePlus, Theme.Stroke, 0.78, 1)
-	local scalePlusScale = create("UIScale", { Scale = 1, Parent = scalePlus })
-	local scalePlusIcon = makeIcon(scalePlus, {
-		Icon = "plus",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(15, 15),
-		Color = Theme.Subtext,
-		ZIndex = 8,
-	})
-
+	-- Right window controls (quiet borderless circular icon buttons)
 	local minimizeButton = makeTextButton(topbar, {
-		Position = UDim2.new(1, -90, 0.5, -16),
-		Size = UDim2.fromOffset(32, 32),
-		BackgroundColor3 = Theme.Card,
+		Name = "MinimizeButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -48, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		BackgroundColor3 = Theme.CardHover,
+		BackgroundTransparency = 1,
 		Text = "",
-		ZIndex = 7,
+		ZIndex = 18,
 	})
-	addCorner(minimizeButton, 16)
-	local minimizeStroke = addStroke(minimizeButton, Theme.Stroke, 0.78, 2)
-	local minimizeScale = create("UIScale", { Scale = 1, Parent = minimizeButton })
+	addCorner(minimizeButton, RADIUS_PILL)
 	local minimizeIcon = makeIcon(minimizeButton, {
 		Icon = "minus",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(15, 15),
 		Color = Theme.Subtext,
-		ZIndex = 8,
+		ZIndex = 19,
 	})
 
 	local closeButton = makeTextButton(topbar, {
-		Position = UDim2.new(1, -50, 0.5, -16),
-		Size = UDim2.fromOffset(32, 32),
-		BackgroundColor3 = Theme.Card,
+		Name = "CloseButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		BackgroundColor3 = Theme.Danger,
+		BackgroundTransparency = 1,
 		Text = "",
-		ZIndex = 7,
+		ZIndex = 18,
 	})
-	addCorner(closeButton, 16)
-	local closeStroke = addStroke(closeButton, Theme.Stroke, 0.78, 1)
-	local closeScale = create("UIScale", { Scale = 1, Parent = closeButton })
+	addCorner(closeButton, RADIUS_PILL)
 	local windowCloseIcon = makeIcon(closeButton, {
+		Icon = "x",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(15, 15),
+		Color = Theme.Subtext,
+		ZIndex = 19,
+	})
+
+	-- =====================================================================
+	-- BODY CONTAINER (Floating #121212 rounded panels with 8px #000000 gutters)
+	-- =====================================================================
+	local bodyBottomPad = config.ShowNowPlaying ~= false and initialNowPlayingHeight or GUTTER
+	local body = create("Frame", {
+		Name = "Body",
+		Position = UDim2.fromOffset(GUTTER, TOPBAR_HEIGHT),
+		Size = UDim2.new(1, -GUTTER * 2, 1, -(TOPBAR_HEIGHT + bodyBottomPad)),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 4,
+		Parent = main,
+	})
+
+	local initialSidebarWidth = math.clamp(math.floor(baseSize.X * 0.215), 192, 218)
+
+	-- LEFT SIDEBAR PANEL (#121212, rounded 8px)
+	local sidebar = create("Frame", {
+		Name = "Sidebar",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(0, initialSidebarWidth, 1, 0),
+		BackgroundColor3 = Theme.Sidebar,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 5,
+		Parent = body,
+	})
+	addCorner(sidebar, RADIUS_MD)
+
+	local tabsContainer = create("ScrollingFrame", {
+		Name = "Tabs",
+		Position = UDim2.fromOffset(8, 10),
+		Size = UDim2.new(1, -16, 1, -68),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarImageColor3 = Theme.Muted,
+		ScrollBarImageTransparency = 0.55,
+		ScrollBarThickness = 2,
+		ZIndex = 6,
+		Parent = sidebar,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = tabsContainer,
+	})
+
+	create("Frame", {
+		Name = "SettingsDivider",
+		Position = UDim2.new(0, 12, 1, -54),
+		Size = UDim2.new(1, -24, 0, 1),
+		BackgroundColor3 = Theme.Divider,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Parent = sidebar,
+	})
+
+	local settingsTabsContainer = create("Frame", {
+		Name = "SettingsTab",
+		Position = UDim2.new(0, 8, 1, -46),
+		Size = UDim2.new(1, -16, 0, 38),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Parent = sidebar,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 0),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = settingsTabsContainer,
+	})
+
+	-- CENTER CONTENT PANEL (#121212, rounded 8px)
+	local content = create("Frame", {
+		Name = "Content",
+		Position = UDim2.fromOffset(initialSidebarWidth + GUTTER, 0),
+		Size = UDim2.new(1, -(initialSidebarWidth + GUTTER), 1, 0),
+		BackgroundColor3 = Theme.Panel,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 5,
+		Parent = body,
+	})
+	addCorner(content, RADIUS_MD)
+
+	-- Authentic Spotify neutral charcoal ambient wash (rounded corners prevent square bleed)
+	local ambientWash = create("Frame", {
+		Name = "AmbientWash",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, 0, 0, 128),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Parent = content,
+	})
+	addCorner(ambientWash, RADIUS_MD)
+	create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 40, 40)),
+			ColorSequenceKeypoint.new(1, Theme.Panel),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.64),
+			NumberSequenceKeypoint.new(0.65, 0.9),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Rotation = 90,
+		Parent = ambientWash,
+	})
+
+	local contentHeader = create("Frame", {
+		Name = "PageHeader",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, 0, 0, 56),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 9,
+		Parent = content,
+	})
+
+	local currentTabLabel = makeTextLabel(contentHeader, {
+		Name = "CurrentTab",
+		Position = UDim2.fromOffset(22, 16),
+		Size = UDim2.new(1, -44, 0, 28),
+		Font = Enum.Font.GothamBold,
+		Text = "",
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 22,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 10,
+	})
+
+	local pageContainer = create("Frame", {
+		Name = "Pages",
+		Position = UDim2.fromOffset(0, 56),
+		Size = UDim2.new(1, 0, 1, -56),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 7,
+		Parent = content,
+	})
+
+	-- =====================================================================
+	-- DOCKED RIGHT SETTINGS PANEL (#121212, rounded 8px, Spotify Now Playing View)
+	-- =====================================================================
+	local settingsBackdrop = makeTextButton(body, {
+		Name = "SettingsBackdrop",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.Shadow,
+		BackgroundTransparency = 1,
+		Text = "",
+		Visible = false,
+		ZIndex = 28,
+	})
+
+	local initialSettingsWidth =
+		math.clamp(math.floor(baseSize.X * 0.295), SETTINGS_PANEL_MIN_WIDTH, SETTINGS_PANEL_MAX_WIDTH)
+	local settingsPanel = create("Frame", {
+		Name = "SettingsPanel",
+		Position = UDim2.new(1, GUTTER, 0, 0),
+		Size = UDim2.new(0, initialSettingsWidth, 1, 0),
+		BackgroundColor3 = Theme.Panel,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Active = true,
+		Visible = false,
+		ZIndex = 30,
+		Parent = body,
+	})
+	addCorner(settingsPanel, RADIUS_MD)
+
+	local settingsHeader = create("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, 48),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 32,
+		Parent = settingsPanel,
+	})
+
+	makeTextLabel(settingsHeader, {
+		Name = "HeaderTitle",
+		Position = UDim2.fromOffset(16, 0),
+		Size = UDim2.new(1, -56, 1, 0),
+		Font = Enum.Font.GothamBold,
+		Text = "Settings",
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 15,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 33,
+	})
+
+	local settingsCloseButton = makeTextButton(settingsHeader, {
+		Name = "CloseSettings",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = Theme.CardHover,
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 34,
+	})
+	addCorner(settingsCloseButton, RADIUS_PILL)
+	local settingsCloseIcon = makeIcon(settingsCloseButton, {
 		Icon = "x",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(14, 14),
 		Color = Theme.Subtext,
-		ZIndex = 8,
+		ZIndex = 35,
 	})
 
-	local pageContainer = create("Frame", {
+	local defaultIcon = ""
+	if game.GameId > 0 then
+		defaultIcon = string.format("rbxthumb://type=GameIcon&id=%d&w=150&h=150", game.GameId)
+	end
+
+	-- Unobstructed Experience Artwork Card (matching real Spotify right panel: text sits BELOW art)
+	local settingsHero = create("Frame", {
+		Name = "GameHero",
+		Position = UDim2.fromOffset(14, 44),
+		Size = UDim2.new(1, -28, 0, 84),
+		BackgroundColor3 = Theme.PanelAlt,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 32,
+		Parent = settingsPanel,
+	})
+	addCorner(settingsHero, RADIUS_MD)
+
+	makeIcon(settingsHero, {
+		Icon = "gamepad-2",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(24, 24),
+		Color = Theme.Muted,
+		ZIndex = 32,
+	})
+
+	local settingsGameIcon = create("ImageLabel", {
+		Name = "GameImage",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = tostring(config.GameIcon or defaultIcon),
+		ScaleType = Enum.ScaleType.Crop,
+		ZIndex = 33,
+		Parent = settingsHero,
+	})
+	addCorner(settingsGameIcon, RADIUS_MD)
+
+	-- Clean Spotify-style title + creator + green check directly BELOW artwork on #121212
+	local settingsGameNameLabel = makeTextLabel(settingsPanel, {
+		Name = "GameName",
+		Position = UDim2.fromOffset(14, 136),
+		Size = UDim2.new(1, -56, 0, 20),
+		Font = Enum.Font.GothamBold,
+		Text = tostring(config.GameName or game.Name or "Roblox Experience"),
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 15,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 33,
+	})
+	local settingsGameCreatorLabel = makeTextLabel(settingsPanel, {
+		Name = "GameCreator",
+		Position = UDim2.fromOffset(14, 156),
+		Size = UDim2.new(1, -56, 0, 16),
+		Font = Enum.Font.Gotham,
+		Text = tostring(config.GameCreator or "Experience"),
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 12,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 33,
+	})
+
+	makeIcon(settingsPanel, {
+		Icon = "circle-check",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -16, 0, 154),
+		Size = UDim2.fromOffset(18, 18),
+		Color = Theme.AccentHover,
+		ZIndex = 33,
+	})
+
+	create("Frame", {
+		Name = "HeroDivider",
+		Position = UDim2.fromOffset(14, 179),
+		Size = UDim2.new(1, -28, 0, 1),
+		BackgroundColor3 = Theme.Divider,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ZIndex = 33,
+		Parent = settingsPanel,
+	})
+
+	local settingsPageContainer = create("Frame", {
 		Name = "Pages",
-		Position = UDim2.fromOffset(0, TOPBAR_HEIGHT),
-		Size = UDim2.new(1, -4, 1, -TOPBAR_HEIGHT),
+		Position = UDim2.fromOffset(0, 184),
+		Size = UDim2.new(1, 0, 1, -188),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
-		ZIndex = 4,
-		Parent = content,
+		ZIndex = 33,
+		Parent = settingsPanel,
 	})
 
+	-- =====================================================================
+	-- BOTTOM NOW PLAYING BAR (transparent over Main's rounded #000000 canvas)
+	-- =====================================================================
 	local nowPlaying = create("Frame", {
 		Name = "NowPlaying",
 		Position = UDim2.new(0, 0, 1, -initialNowPlayingHeight),
@@ -5514,120 +6190,29 @@ function Library:CreateWindow(config)
 		ZIndex = 20,
 		Parent = main,
 	})
-	local nowPlayingSurface = create("Frame", {
-		Name = "Surface",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Sidebar,
-		BorderSizePixel = 0,
-		ZIndex = 20,
-		Parent = nowPlaying,
-	})
-	addCorner(nowPlayingSurface, WINDOW_CORNER_RADIUS)
-	create("Frame", {
-		Name = "SquareTop",
-		Size = UDim2.new(1, 0, 0, WINDOW_CORNER_RADIUS),
-		BackgroundColor3 = Theme.Sidebar,
-		BorderSizePixel = 0,
-		ZIndex = 20,
-		Parent = nowPlayingSurface,
-	})
 
-	create("Frame", {
-		Name = "TopDivider",
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -24, 0, 1),
-		BackgroundColor3 = Theme.Divider,
-		BackgroundTransparency = 0.42,
-		BorderSizePixel = 0,
-		ZIndex = 21,
-		Parent = nowPlaying,
-	})
-
-	-- Scale controls leave the top bar and occupy the center of the bottom bar,
-	-- following the visual hierarchy of Spotify playback controls:
-	-- decrease on the left, current value in the center, and increase on the right.
-	local scaleControls = create("Frame", {
-		Name = "ScaleControls",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(178, 42),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 23,
-		Parent = nowPlaying,
-	})
-
-	scaleMinus.Parent = scaleControls
-	scaleMinus.Visible = true
-	scaleMinus.Position = UDim2.fromOffset(4, 4)
-	scaleMinus.Size = UDim2.fromOffset(34, 34)
-	scaleMinus.BackgroundColor3 = Theme.PanelAlt
-	scaleMinus.TextColor3 = Theme.Subtext
-	scaleMinus.ZIndex = 24
-
-	scaleLabel.Parent = scaleControls
-	scaleLabel.Visible = true
-	scaleLabel.Position = UDim2.fromOffset(54, 4)
-	scaleLabel.Size = UDim2.fromOffset(70, 34)
-	scaleLabel.BackgroundColor3 = Theme.Text
-	scaleLabel.BackgroundTransparency = 0
-	scaleLabel.TextColor3 = Theme.Background
-	scaleLabel.TextSize = 11
-	scaleLabel.ZIndex = 24
-	addCorner(scaleLabel, 17)
-	addStroke(scaleLabel, Theme.Stroke, 0.7, 2)
-
-	scalePlus.Parent = scaleControls
-	scalePlus.Visible = true
-	scalePlus.Position = UDim2.fromOffset(140, 4)
-	scalePlus.Size = UDim2.fromOffset(34, 34)
-	scalePlus.BackgroundColor3 = Theme.PanelAlt
-	scalePlus.TextColor3 = Theme.Subtext
-	scalePlus.ZIndex = 24
-
-	makeIcon(scaleMinus, {
-		Icon = "minus",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(15, 15),
-		Color = Theme.Subtext,
-		ZIndex = 25,
-	})
-
-	makeIcon(scalePlus, {
-		Icon = "plus",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(15, 15),
-		Color = Theme.Subtext,
-		ZIndex = 25,
-	})
-
+	-- Left: Artwork + Title + Creator + Spotify green verified check
 	local gameIconHolder = create("Frame", {
 		Name = "GameIconHolder",
-		Position = UDim2.fromOffset(14, 11),
-		Size = UDim2.fromOffset(60, 60),
-		BackgroundColor3 = Theme.Card,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromOffset(48, 48),
+		BackgroundColor3 = Theme.PanelAlt,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 21,
 		Parent = nowPlaying,
 	})
-	addCorner(gameIconHolder, CARD_CORNER_RADIUS)
-	addStroke(gameIconHolder, Theme.Stroke, 0.62, 1)
-	local gameIconScale = create("UIScale", { Scale = 1, Parent = gameIconHolder })
+	addCorner(gameIconHolder, RADIUS_SM)
 
 	makeIcon(gameIconHolder, {
 		Icon = "gamepad-2",
-		Size = UDim2.fromScale(1, 1),
-		Color = Theme.Subtext,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(20, 20),
+		Color = Theme.Muted,
 		ZIndex = 21,
 	})
-
-	local defaultIcon = ""
-	if game.GameId > 0 then
-		defaultIcon = string.format("rbxthumb://type=GameIcon&id=%d&w=150&h=150", game.GameId)
-	end
 
 	local gameIcon = create("ImageLabel", {
 		Name = "GameIcon",
@@ -5639,78 +6224,38 @@ function Library:CreateWindow(config)
 		ZIndex = 22,
 		Parent = gameIconHolder,
 	})
+	addCorner(gameIcon, RADIUS_SM)
 
 	local gameNameLabel = makeTextLabel(nowPlaying, {
 		Name = "GameName",
-		Position = UDim2.fromOffset(88, 15),
-		Size = UDim2.new(0.5, -190, 0, 25),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 74, 0.5, -9),
+		Size = UDim2.fromOffset(200, 20),
 		Font = Enum.Font.GothamBold,
 		Text = tostring(config.GameName or game.Name or "Roblox Experience"),
+		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 16,
+		TextSize = 13,
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 22,
+	})
+
+	makeIcon(nowPlaying, {
+		Icon = "circle-check",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 74, 0.5, 10),
+		Size = UDim2.fromOffset(13, 13),
+		Color = Theme.AccentHover,
 		ZIndex = 22,
 	})
 
 	local gameCreatorLabel = makeTextLabel(nowPlaying, {
 		Name = "GameCreator",
-		Position = UDim2.fromOffset(88, 42),
-		Size = UDim2.new(0.5, -190, 0, 20),
-		Text = tostring(config.GameCreator or "Game creator"),
-		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 12,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 22,
-	})
-
-	local gameStatus = makeTextButton(nowPlaying, {
-		AnchorPoint = sessionTimerVisible and Vector2.new(1, 0) or Vector2.new(1, 0.5),
-		Position = sessionTimerVisible and UDim2.new(1, -18, 0, 18) or UDim2.new(1, -18, 0.5, 0),
-		Size = UDim2.fromOffset(142, 34),
-		BackgroundColor3 = Theme.Card,
-		Text = "",
-		ZIndex = 21,
-	})
-	addCorner(gameStatus, 17)
-	local gameStatusStroke = addStroke(gameStatus, Theme.Stroke, 0.8, 1)
-	local gameStatusScale = create("UIScale", { Scale = 1, Parent = gameStatus })
-
-	local statusPulse = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(17, 17),
-		Size = UDim2.fromOffset(8, 8),
-		BackgroundColor3 = Theme.AccentHover,
-		BackgroundTransparency = 0.62,
-		BorderSizePixel = 0,
-		ZIndex = 21,
-		Parent = gameStatus,
-	})
-	addCorner(statusPulse, 9)
-
-	local pulseTween =
-		playTween(statusPulse, TweenInfo.new(1.25, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1, false), {
-			Size = UDim2.fromOffset(18, 18),
-			BackgroundTransparency = 1,
-		})
-	maid:Give(pulseTween)
-
-	local statusDot = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(17, 17),
-		Size = UDim2.fromOffset(8, 8),
-		BackgroundColor3 = Theme.AccentHover,
-		BorderSizePixel = 0,
-		ZIndex = 22,
-		Parent = gameStatus,
-	})
-	addCorner(statusDot, 4)
-
-	makeTextLabel(gameStatus, {
-		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -38, 1, 0),
-		Font = Enum.Font.GothamMedium,
-		Text = "Current experience",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 91, 0.5, 10),
+		Size = UDim2.fromOffset(182, 16),
+		Font = Enum.Font.Gotham,
+		Text = tostring(config.GameCreator or "Experience"),
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextSize = 11,
@@ -5718,10 +6263,13 @@ function Library:CreateWindow(config)
 		ZIndex = 22,
 	})
 
+	-- Center: Authentic Spotify Session Timeline
+	local initialTimelineWidth = math.clamp(math.floor(baseSize.X * 0.36), 210, 380)
 	local sessionTimerContainer = create("Frame", {
 		Name = "SessionTimer",
-		Position = UDim2.fromOffset(88, 68),
-		Size = UDim2.new(1, -106, 0, 30),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(initialTimelineWidth, 42),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Visible = sessionTimerVisible,
@@ -5729,337 +6277,230 @@ function Library:CreateWindow(config)
 		Parent = nowPlaying,
 	})
 
-	local sessionTimerTrack = create("Frame", {
-		Name = "Track",
-		Position = UDim2.fromOffset(0, 3),
-		Size = UDim2.new(1, 0, 0, 4),
-		BackgroundColor3 = Theme.Track,
-		BackgroundTransparency = 0.18,
+	makeTextLabel(sessionTimerContainer, {
+		Name = "Caption",
+		Position = UDim2.fromOffset(0, 2),
+		Size = UDim2.new(1, 0, 0, 15),
+		Font = Enum.Font.GothamMedium,
+		Text = tostring(config.SessionTimerText or "Session time"),
+		TextColor3 = Theme.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextSize = 11,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 23,
+	})
+
+	local sessionElapsedLabel = makeTextLabel(sessionTimerContainer, {
+		Name = "Elapsed",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0, 30),
+		Size = UDim2.fromOffset(42, 16),
+		Font = Enum.Font.GothamMedium,
+		Text = "0:00",
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = 11,
+		ZIndex = 23,
+	})
+
+	local sessionTotalLabel = makeTextLabel(sessionTimerContainer, {
+		Name = "Total",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.fromOffset(46, 16),
+		Font = Enum.Font.GothamMedium,
+		Text = sessionTimerDuration and formatElapsedTime(sessionTimerDuration) or "Live",
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 11,
+		ZIndex = 23,
+	})
+
+	local sessionTrackHitbox = create("Frame", {
+		Name = "TrackHitbox",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, -2, 0, 30),
+		Size = UDim2.new(1, -104, 0, 18),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ClipsDescendants = false,
 		Active = true,
 		ZIndex = 22,
 		Parent = sessionTimerContainer,
 	})
-	addCorner(sessionTimerTrack, 3)
+
+	local sessionTimerTrack = create("Frame", {
+		Name = "Track",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(1, 0, 0, 4),
+		BackgroundColor3 = Theme.Track,
+		BorderSizePixel = 0,
+		ClipsDescendants = false,
+		ZIndex = 22,
+		Parent = sessionTrackHitbox,
+	})
+	addCorner(sessionTimerTrack, RADIUS_PILL)
 
 	local sessionTimerFill = create("Frame", {
 		Name = "Fill",
-		Size = UDim2.new(0, 0, 1, 0),
-		BackgroundColor3 = Theme.Accent,
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.Text,
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
 		ZIndex = 23,
 		Parent = sessionTimerTrack,
 	})
-	addCorner(sessionTimerFill, 3)
-	addGradient(sessionTimerFill, Theme.Accent, Theme.AccentHover, 0)
+	addCorner(sessionTimerFill, RADIUS_PILL)
 
 	local sessionTimerKnob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(9, 9),
+		Size = UDim2.fromOffset(10, 10),
 		BackgroundColor3 = Theme.Text,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Visible = false,
 		ZIndex = 24,
 		Parent = sessionTimerTrack,
 	})
-	addCorner(sessionTimerKnob, 5)
-	addStroke(sessionTimerKnob, Theme.Shadow, 0.66, 1)
+	addCorner(sessionTimerKnob, RADIUS_PILL)
 
-	local sessionElapsedLabel = makeTextLabel(sessionTimerContainer, {
-		Name = "Elapsed",
-		Position = UDim2.fromOffset(0, 11),
-		Size = UDim2.fromOffset(94, 17),
-		Font = Enum.Font.GothamMedium,
-		Text = "0:00",
-		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 10,
-		ZIndex = 23,
-	})
-
-	makeTextLabel(sessionTimerContainer, {
-		Name = "Caption",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 11),
-		Size = UDim2.fromOffset(150, 17),
-		Font = Enum.Font.GothamMedium,
-		Text = tostring(config.SessionTimerText or "Time open"),
-		TextColor3 = Theme.Muted,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextSize = 10,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 23,
-	})
-
-	maid:Give(sessionTimerTrack.MouseEnter:Connect(function()
-		playTween(sessionTimerTrack, FAST_TWEEN_INFO, {
-			Position = UDim2.fromOffset(0, 2),
-			Size = UDim2.new(1, 0, 0, 6),
-			BackgroundTransparency = 0.04,
-		})
+	maid:Give(sessionTrackHitbox.MouseEnter:Connect(function()
+		playTween(sessionTimerFill, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Accent })
 		playTween(sessionTimerKnob, FAST_TWEEN_INFO, {
-			Size = UDim2.fromOffset(11, 11),
 			BackgroundTransparency = 0,
+			Size = UDim2.fromOffset(12, 12),
 		})
 	end))
-	maid:Give(sessionTimerTrack.MouseLeave:Connect(function()
-		playTween(sessionTimerTrack, FAST_TWEEN_INFO, {
-			Position = UDim2.fromOffset(0, 3),
-			Size = UDim2.new(1, 0, 0, 4),
-			BackgroundTransparency = 0.18,
-		})
+	maid:Give(sessionTrackHitbox.MouseLeave:Connect(function()
+		playTween(sessionTimerFill, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Text })
 		playTween(sessionTimerKnob, FAST_TWEEN_INFO, {
-			Size = UDim2.fromOffset(9, 9),
-			BackgroundTransparency = 0.08,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(10, 10),
 		})
 	end))
 
-	bindInteractiveSurface(gameStatus, maid, gameStatus, gameStatusStroke, gameStatusScale, {
-		NormalColor = Theme.Card,
-		HoverColor = Theme.CardHover,
-		StrokeTransparency = 0.8,
-		HoverStrokeTransparency = 0.5,
-	})
-	maid:Give(gameIconHolder.MouseEnter:Connect(function()
-		playTween(gameIconScale, FAST_TWEEN_INFO, { Scale = 1.035 })
-	end))
-	maid:Give(gameIconHolder.MouseLeave:Connect(function()
-		playTween(gameIconScale, FAST_TWEEN_INFO, { Scale = 1 })
-	end))
-
-	-- Side panel inspired by Spotify desktop's Now Playing panel.
-	-- It lives inside the content area, slides in from the right, and never crosses the window.
-	local settingsViewport = create("Frame", {
-		Name = "SettingsViewport",
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.fromScale(1, 1),
+	-- Right: Quiet Spotify utility cluster (Right-panel toggle + muted UI scale controls)
+	local rightUtility = create("Frame", {
+		Name = "UtilityControls",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(146, 32),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		ZIndex = 51,
-		Parent = content,
+		ZIndex = 23,
+		Parent = nowPlaying,
 	})
 
-	local settingsBackdrop = makeTextButton(settingsViewport, {
-		Name = "SettingsBackdrop",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Shadow,
+	local bottomSettingsButton = makeTextButton(rightUtility, {
+		Name = "SettingsPanelToggle",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = Theme.CardHover,
 		BackgroundTransparency = 1,
 		Text = "",
-		Visible = false,
-		ZIndex = 52,
+		ZIndex = 24,
 	})
-
-	local initialSettingsWidth =
-		math.clamp((baseSize.X - 220) * 0.46, SETTINGS_PANEL_MIN_WIDTH, SETTINGS_PANEL_MAX_WIDTH)
-	local settingsPanel = create("Frame", {
-		Name = "SettingsPanel",
-		Position = UDim2.new(1, 8, 0, 8),
-		Size = UDim2.new(0, initialSettingsWidth, 1, -16),
+	addCorner(bottomSettingsButton, RADIUS_PILL)
+	local bottomSettingsIcon = makeIcon(bottomSettingsButton, {
+		Icon = "panel-right",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(16, 16),
+		Color = Theme.Subtext,
+		ZIndex = 25,
+	})
+	local bottomSettingsDot = create("Frame", {
+		Name = "ActiveDot",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -1),
+		Size = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = Theme.AccentHover,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ClipsDescendants = false,
-		Visible = false,
-		ZIndex = 60,
-		Parent = settingsViewport,
+		ZIndex = 25,
+		Parent = bottomSettingsButton,
 	})
+	addCorner(bottomSettingsDot, RADIUS_PILL)
 
-	local settingsShadow = create("Frame", {
-		Name = "Shadow",
-		Position = UDim2.fromOffset(-5, 5),
-		Size = UDim2.new(1, 5, 1, -2),
-		BackgroundColor3 = Theme.Shadow,
-		BackgroundTransparency = 0.46,
+	create("Frame", {
+		Name = "UtilityDivider",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 36, 0.5, 0),
+		Size = UDim2.fromOffset(1, 16),
+		BackgroundColor3 = Theme.Divider,
 		BorderSizePixel = 0,
-		ZIndex = 59,
-		Parent = settingsPanel,
+		ZIndex = 24,
+		Parent = rightUtility,
 	})
-	addCorner(settingsShadow, PANEL_CORNER_RADIUS + 3)
 
-	local settingsSurface = create("Frame", {
-		Name = "Surface",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.BackgroundAlt,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		Active = true,
-		ZIndex = 60,
-		Parent = settingsPanel,
-	})
-	addCorner(settingsSurface, PANEL_CORNER_RADIUS + 2)
-	addGradient(settingsSurface, Color3.fromRGB(24, 24, 24), Color3.fromRGB(13, 13, 13), 90)
-
-	local settingsBorder = create("Frame", {
-		Name = "Border",
-		Position = UDim2.fromOffset(2, 2),
-		Size = UDim2.new(1, -4, 1, -4),
+	local scaleControls = create("Frame", {
+		Name = "ScaleControls",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(102, 28),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Active = false,
-		ZIndex = 78,
-		Parent = settingsSurface,
+		ZIndex = 24,
+		Parent = rightUtility,
 	})
-	addCorner(settingsBorder, PANEL_CORNER_RADIUS)
-	addStroke(settingsBorder, Theme.Outline, 0.26, 2)
 
-	local settingsHeader = create("Frame", {
-		Name = "Header",
-		Size = UDim2.new(1, 0, 0, 54),
+	local scaleMinus = makeTextButton(scaleControls, {
+		Name = "ScaleMinus",
+		Position = UDim2.fromOffset(0, 1),
+		Size = UDim2.fromOffset(26, 26),
+		BackgroundColor3 = Theme.CardHover,
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 62,
-		Parent = settingsSurface,
-	})
-
-	makeTextLabel(settingsHeader, {
-		Position = UDim2.fromOffset(14, 0),
-		Size = UDim2.new(1, -62, 1, 0),
-		Font = Enum.Font.GothamBold,
-		Text = "Settings",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 16,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 64,
-	})
-
-	local settingsCloseButton = makeTextButton(settingsHeader, {
-		Position = UDim2.new(1, -44, 0.5, -15),
-		Size = UDim2.fromOffset(30, 30),
-		BackgroundColor3 = Theme.Card,
 		Text = "",
-		ZIndex = 65,
+		ZIndex = 25,
 	})
-	makeIcon(settingsCloseButton, {
-		Icon = "x",
+	addCorner(scaleMinus, RADIUS_PILL)
+	local scaleMinusIcon = makeIcon(scaleMinus, {
+		Icon = "minus",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(14, 14),
 		Color = Theme.Subtext,
-		ZIndex = 66,
-	})
-	addCorner(settingsCloseButton, 15)
-	local settingsCloseStroke = addStroke(settingsCloseButton, Theme.Stroke, 0.72, 2)
-	local settingsCloseScale = create("UIScale", { Scale = 1, Parent = settingsCloseButton })
-
-	create("Frame", {
-		Position = UDim2.new(0, 12, 1, -1),
-		Size = UDim2.new(1, -24, 0, 1),
-		BackgroundColor3 = Theme.Divider,
-		BackgroundTransparency = 0.52,
-		BorderSizePixel = 0,
-		ZIndex = 64,
-		Parent = settingsHeader,
+		ZIndex = 26,
 	})
 
-	local settingsHero = create("Frame", {
-		Name = "GameHero",
-		Position = UDim2.fromOffset(12, 66),
-		Size = UDim2.new(1, -24, 0, 174),
-		BackgroundColor3 = Theme.Card,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		ZIndex = 62,
-		Parent = settingsSurface,
-	})
-	addCorner(settingsHero, PANEL_CORNER_RADIUS)
-	addInsetStroke(settingsHero, PANEL_CORNER_RADIUS, Theme.Stroke, 0.62, 2, 67)
-
-	local settingsGameIcon = create("ImageLabel", {
-		Name = "GameImage",
-		Size = UDim2.fromScale(1, 1),
+	-- Quiet tabular scale readout (click to reset to 100%)
+	local scaleLabel = makeTextButton(scaleControls, {
+		Name = "ScaleValue",
+		Position = UDim2.fromOffset(28, 1),
+		Size = UDim2.fromOffset(46, 26),
+		BackgroundColor3 = Theme.CardHover,
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Image = tostring(config.GameIcon or defaultIcon),
-		ScaleType = Enum.ScaleType.Crop,
-		ZIndex = 63,
-		Parent = settingsHero,
-	})
-
-	addCorner(settingsGameIcon, 12)
-
-	local settingsHeroOverlay = create("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Shadow,
-		BackgroundTransparency = 0.32,
-		BorderSizePixel = 0,
-		ZIndex = 64,
-		Parent = settingsHero,
-	})
-	create("UIGradient", {
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 22, 22)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0)),
-		}),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.72),
-			NumberSequenceKeypoint.new(0.48, 0.54),
-			NumberSequenceKeypoint.new(1, 0.04),
-		}),
-		Rotation = 90,
-		Parent = settingsHeroOverlay,
-	})
-
-	makeTextLabel(settingsHero, {
-		Position = UDim2.fromOffset(13, 11),
-		Size = UDim2.new(1, -26, 0, 17),
 		Font = Enum.Font.GothamMedium,
-		Text = "●  Current experience",
-		TextColor3 = Theme.Text,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 9,
-		ZIndex = 66,
-	})
-
-	local settingsGameNameLabel = makeTextLabel(settingsHero, {
-		Position = UDim2.new(0, 14, 1, -55),
-		Size = UDim2.new(1, -28, 0, 24),
-		Font = Enum.Font.GothamBold,
-		Text = tostring(config.GameName or game.Name or "Roblox Experience"),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 16,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 66,
-	})
-	local settingsGameCreatorLabel = makeTextLabel(settingsHero, {
-		Position = UDim2.new(0, 14, 1, -31),
-		Size = UDim2.new(1, -28, 0, 18),
-		Font = Enum.Font.GothamMedium,
-		Text = tostring(config.GameCreator or "Game creator"),
+		Text = "100%",
 		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 10,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 66,
+		TextSize = 12,
+		ZIndex = 25,
 	})
+	addCorner(scaleLabel, RADIUS_SM + 2)
 
-	makeTextLabel(settingsSurface, {
-		Position = UDim2.fromOffset(14, 250),
-		Size = UDim2.new(1, -28, 0, 24),
-		Font = Enum.Font.GothamBold,
-		Text = "Settings",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 14,
-		ZIndex = 64,
-	})
-
-	local settingsPageContainer = create("Frame", {
-		Name = "Pages",
-		Position = UDim2.fromOffset(0, 278),
-		Size = UDim2.new(1, 0, 1, -286),
+	local scalePlus = makeTextButton(scaleControls, {
+		Name = "ScalePlus",
+		Position = UDim2.fromOffset(76, 1),
+		Size = UDim2.fromOffset(26, 26),
+		BackgroundColor3 = Theme.CardHover,
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		ZIndex = 63,
-		Parent = settingsSurface,
+		Text = "",
+		ZIndex = 25,
+	})
+	addCorner(scalePlus, RADIUS_PILL)
+	local scalePlusIcon = makeIcon(scalePlus, {
+		Icon = "plus",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(14, 14),
+		Color = Theme.Subtext,
+		ZIndex = 26,
 	})
 
-	-- Compact draggable mini player anchored to the bottom-right corner.
-	-- Scale is shared with the main window.
+	-- =====================================================================
+	-- COMPACT DRAGGABLE MINI PLAYER (Spotify PiP Card: crisp #181818 surface)
+	-- =====================================================================
 	local miniPlayer = create("CanvasGroup", {
 		Name = "MiniPlayer",
 		AnchorPoint = Vector2.new(1, 1),
@@ -6075,251 +6516,226 @@ function Library:CreateWindow(config)
 	})
 	local miniScale = create("UIScale", { Scale = 1, Parent = miniPlayer })
 
-	local miniShadow = create("Frame", {
-		Position = UDim2.fromOffset(3, 5),
-		Size = UDim2.new(1, -6, 1, -2),
-		BackgroundColor3 = Theme.Shadow,
-		BackgroundTransparency = 0.48,
-		BorderSizePixel = 0,
-		ZIndex = 120,
-		Parent = miniPlayer,
-	})
-	addCorner(miniShadow, 18)
-
-	local miniSurface = create("ImageLabel", {
+	local miniSurface = create("Frame", {
 		Name = "Surface",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Panel,
+		BackgroundColor3 = Theme.PanelAlt,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
-		Image = tostring(config.GameIcon or defaultIcon),
-		ImageTransparency = 0.03,
-		ScaleType = Enum.ScaleType.Crop,
 		ZIndex = 121,
 		Parent = miniPlayer,
 	})
-	addCorner(miniSurface, 16)
-
-	local miniDarkOverlay = create("Frame", {
-		Name = "MiniDarkOverlay",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(8, 8, 8),
-		BackgroundTransparency = 0.18,
-		BorderSizePixel = 0,
-		ZIndex = 122,
-		Parent = miniSurface,
-	})
-	addCorner(miniDarkOverlay, 16)
-	create("UIGradient", {
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 30, 30)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(3, 3, 3)),
-		}),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.18),
-			NumberSequenceKeypoint.new(0.55, 0.34),
-			NumberSequenceKeypoint.new(1, 0.04),
-		}),
-		Rotation = 90,
-		Parent = miniDarkOverlay,
-	})
-	local miniBorder = create("Frame", {
-		Name = "Border",
-		Position = UDim2.fromOffset(2, 2),
-		Size = UDim2.new(1, -4, 1, -4),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Active = false,
-		ZIndex = 140,
-		Parent = miniSurface,
-	})
-	addCorner(miniBorder, 14)
-	addStroke(miniBorder, Theme.Outline, 0.16, 2)
+	addCorner(miniSurface, RADIUS_LG)
+	addStroke(miniSurface, Theme.Outline, 0.2, 1)
 
 	local miniDragHandle = create("Frame", {
 		Name = "DragHandle",
-		Size = UDim2.new(1, 0, 0, 98),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Active = true,
-		ZIndex = 124,
+		ZIndex = 122,
 		Parent = miniSurface,
 	})
 
-	local miniGameIcon = miniSurface
-	makeTextLabel(miniSurface, {
-		Position = UDim2.fromOffset(14, 9),
-		Size = UDim2.new(1, -58, 0, 14),
-		Font = Enum.Font.GothamMedium,
-		Text = "●  Experience running",
+	local miniThumbHolder = create("Frame", {
+		Name = "ThumbHolder",
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.fromOffset(48, 48),
+		BackgroundColor3 = Theme.Card,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 123,
+		Parent = miniSurface,
+	})
+	addCorner(miniThumbHolder, RADIUS_SM)
+
+	makeIcon(miniThumbHolder, {
+		Icon = "gamepad-2",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(20, 20),
+		Color = Theme.Muted,
+		ZIndex = 123,
+	})
+
+	local miniGameIcon = create("ImageLabel", {
+		Name = "GameIcon",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = tostring(config.GameIcon or defaultIcon),
+		ScaleType = Enum.ScaleType.Crop,
+		ZIndex = 124,
+		Parent = miniThumbHolder,
+	})
+	addCorner(miniGameIcon, RADIUS_SM)
+
+	local miniGameNameLabel = makeTextLabel(miniSurface, {
+		Name = "GameName",
+		Position = UDim2.fromOffset(70, 14),
+		Size = UDim2.new(1, -112, 0, 19),
+		Font = Enum.Font.GothamBold,
+		Text = tostring(config.GameName or game.Name or "Roblox Experience"),
 		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 9,
+		TextSize = 13,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 125,
+	})
+
+	local miniGameCreatorLabel = makeTextLabel(miniSurface, {
+		Name = "GameCreator",
+		Position = UDim2.fromOffset(70, 35),
+		Size = UDim2.new(1, -174, 0, 16),
+		Font = Enum.Font.Gotham,
+		Text = tostring(config.GameCreator or "Experience"),
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 11,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 125,
 	})
 
 	local expandButton = makeTextButton(miniSurface, {
-		Position = UDim2.new(1, -38, 0, 8),
+		Name = "ExpandButton",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
 		Size = UDim2.fromOffset(26, 26),
-		BackgroundColor3 = Color3.fromRGB(22, 22, 22),
-		BackgroundTransparency = 0.16,
+		BackgroundColor3 = Theme.CardHover,
+		BackgroundTransparency = 1,
 		Text = "",
 		ZIndex = 128,
 	})
+	addCorner(expandButton, RADIUS_PILL)
 	local expandIcon = makeIcon(expandButton, {
 		Icon = "maximize-2",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(13, 13),
-		Color = Theme.Text,
+		Size = UDim2.fromOffset(14, 14),
+		Color = Theme.Subtext,
 		ZIndex = 129,
 	})
-	addCorner(expandButton, 13)
-	local expandStroke = addStroke(expandButton, Theme.Text, 0.68, 2)
-	local expandScale = create("UIScale", { Scale = 1, Parent = expandButton })
 
-	local miniGameNameLabel = makeTextLabel(miniSurface, {
-		Position = UDim2.fromOffset(14, 34),
-		Size = UDim2.new(1, -62, 0, 20),
-		Font = Enum.Font.GothamBold,
-		Text = tostring(config.GameName or game.Name or "Roblox Experience"),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 14,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 125,
-	})
-	local miniGameCreatorLabel = makeTextLabel(miniSurface, {
-		Position = UDim2.fromOffset(14, 55),
-		Size = UDim2.new(1, -28, 0, 15),
-		Font = Enum.Font.GothamMedium,
-		Text = tostring(config.GameCreator or "Game creator"),
-		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 10,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 125,
-	})
-
-	local miniSessionTrack = create("Frame", {
-		Position = UDim2.fromOffset(14, 82),
-		Size = UDim2.new(1, -28, 0, 4),
-		BackgroundColor3 = Color3.fromRGB(190, 190, 190),
-		BackgroundTransparency = 0.34,
-		BorderSizePixel = 0,
-		ClipsDescendants = false,
-		ZIndex = 125,
-		Parent = miniSurface,
-	})
-	addCorner(miniSessionTrack, 2)
-	local miniSessionFill = create("Frame", {
-		Size = UDim2.new(0, 0, 1, 0),
-		BackgroundColor3 = Theme.Text,
-		BackgroundTransparency = 0.08,
-		BorderSizePixel = 0,
-		ZIndex = 126,
-		Parent = miniSessionTrack,
-	})
-	addCorner(miniSessionFill, 2)
-	local miniSessionKnob = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(11, 11),
-		BackgroundColor3 = Theme.Text,
-		BorderSizePixel = 0,
-		Visible = false,
-		ZIndex = 127,
-		Parent = miniSessionTrack,
-	})
-	addCorner(miniSessionKnob, 6)
-	addStroke(miniSessionKnob, Theme.Shadow, 0.5, 2)
-
-	local miniSessionElapsedLabel = makeTextLabel(miniSurface, {
-		Position = UDim2.fromOffset(14, 89),
-		Size = UDim2.fromOffset(92, 16),
-		Font = Enum.Font.GothamMedium,
-		Text = "0:00",
-		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 8,
-		ZIndex = 125,
-	})
-	local miniSessionTotalLabel = makeTextLabel(miniSurface, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 89),
-		Size = UDim2.fromOffset(100, 16),
-		Font = Enum.Font.GothamMedium,
-		Text = sessionTimerDuration and formatElapsedTime(sessionTimerDuration) or "No limit",
-		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextSize = 8,
-		ZIndex = 125,
-	})
-
+	-- Quiet inline scale controls on right side of MiniPlayer (aligned cleanly with creator row)
 	local miniControls = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 111),
-		Size = UDim2.fromOffset(150, 40),
+		Name = "MiniScaleControls",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 34),
+		Size = UDim2.fromOffset(82, 22),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 125,
+		ZIndex = 127,
 		Parent = miniSurface,
 	})
 	local miniScaleMinus = makeTextButton(miniControls, {
-		Position = UDim2.fromOffset(3, 5),
-		Size = UDim2.fromOffset(30, 30),
-		BackgroundColor3 = Color3.fromRGB(22, 22, 22),
-		BackgroundTransparency = 0.14,
+		Name = "MiniScaleMinus",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = Theme.CardHover,
+		BackgroundTransparency = 1,
 		Text = "",
-		ZIndex = 127,
+		ZIndex = 128,
 	})
+	addCorner(miniScaleMinus, RADIUS_PILL)
 	local miniScaleMinusIcon = makeIcon(miniScaleMinus, {
 		Icon = "minus",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(15, 15),
-		Color = Theme.Text,
+		Size = UDim2.fromOffset(12, 12),
+		Color = Theme.Subtext,
+		ZIndex = 129,
+	})
+
+	local miniScaleLabel = makeTextButton(miniControls, {
+		Name = "MiniScaleValue",
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.fromOffset(38, 22),
+		BackgroundColor3 = Theme.CardHover,
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		Text = "100%",
+		TextColor3 = Theme.Subtext,
+		TextSize = 11,
 		ZIndex = 128,
 	})
-	addCorner(miniScaleMinus, 15)
-	local miniScaleMinusStroke = addStroke(miniScaleMinus, Theme.Text, 0.74, 2)
-	local miniScaleMinusScale = create("UIScale", { Scale = 1, Parent = miniScaleMinus })
-
-	local miniScaleLabel = makeTextLabel(miniControls, {
-		Position = UDim2.fromOffset(54, 0),
-		Size = UDim2.fromOffset(42, 40),
-		BackgroundColor3 = Theme.Text,
-		BackgroundTransparency = 0,
-		Font = Enum.Font.GothamBold,
-		Text = "100%",
-		TextColor3 = Theme.Background,
-		TextSize = 10,
-		ZIndex = 127,
-	})
-	addCorner(miniScaleLabel, 20)
-	addStroke(miniScaleLabel, Theme.Text, 0.18, 2)
+	addCorner(miniScaleLabel, RADIUS_SM)
 
 	local miniScalePlus = makeTextButton(miniControls, {
-		Position = UDim2.fromOffset(117, 5),
-		Size = UDim2.fromOffset(30, 30),
-		BackgroundColor3 = Color3.fromRGB(22, 22, 22),
-		BackgroundTransparency = 0.14,
+		Name = "MiniScalePlus",
+		Position = UDim2.fromOffset(60, 0),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = Theme.CardHover,
+		BackgroundTransparency = 1,
 		Text = "",
-		ZIndex = 127,
+		ZIndex = 128,
 	})
+	addCorner(miniScalePlus, RADIUS_PILL)
 	local miniScalePlusIcon = makeIcon(miniScalePlus, {
 		Icon = "plus",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(15, 15),
-		Color = Theme.Text,
-		ZIndex = 128,
+		Size = UDim2.fromOffset(12, 12),
+		Color = Theme.Subtext,
+		ZIndex = 129,
 	})
-	addCorner(miniScalePlus, 15)
-	local miniScalePlusStroke = addStroke(miniScalePlus, Theme.Text, 0.74, 2)
-	local miniScalePlusScale = create("UIScale", { Scale = 1, Parent = miniScalePlus })
 
-	-- Full-screen container; the layout anchors toasts to the bottom-right
-	-- corner and stacks newer notifications upward.
+	-- Clean bottom session timeline bar in MiniPlayer (symmetric 12px side margins)
+	local miniSessionElapsedLabel = makeTextLabel(miniSurface, {
+		Name = "MiniElapsed",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 1, -17),
+		Size = UDim2.fromOffset(38, 14),
+		Font = Enum.Font.GothamMedium,
+		Text = "0:00",
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 11,
+		Visible = sessionTimerVisible,
+		ZIndex = 125,
+	})
+
+	local miniSessionTotalLabel = makeTextLabel(miniSurface, {
+		Name = "MiniTotal",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 1, -17),
+		Size = UDim2.fromOffset(44, 14),
+		Font = Enum.Font.GothamMedium,
+		Text = sessionTimerDuration and formatElapsedTime(sessionTimerDuration) or "Live",
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = 11,
+		Visible = sessionTimerVisible,
+		ZIndex = 125,
+	})
+
+	local miniSessionTrack = create("Frame", {
+		Name = "MiniSessionTrack",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, -3, 1, -17),
+		Size = UDim2.new(1, -118, 0, 3),
+		BackgroundColor3 = Theme.Track,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Visible = sessionTimerVisible,
+		ZIndex = 125,
+		Parent = miniSurface,
+	})
+	addCorner(miniSessionTrack, RADIUS_PILL)
+
+	local miniSessionFill = create("Frame", {
+		Name = "MiniSessionFill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.AccentHover,
+		BorderSizePixel = 0,
+		ZIndex = 126,
+		Parent = miniSessionTrack,
+	})
+	addCorner(miniSessionFill, RADIUS_PILL)
+
+	-- =====================================================================
+	-- NOTIFICATION CONTAINER (bottom-right upward stack)
+	-- =====================================================================
 	local notificationContainer = create("Frame", {
 		Name = "Notifications",
 		Position = UDim2.fromOffset(0, 0),
@@ -6336,12 +6752,9 @@ function Library:CreateWindow(config)
 		PaddingRight = UDim.new(0, 18),
 		Parent = notificationContainer,
 	})
-	local notificationScale = create("UIScale", {
-		Scale = 1,
-		Parent = notificationContainer,
-	})
+	local notificationScale = create("UIScale", { Scale = 1, Parent = notificationContainer })
 	create("UIListLayout", {
-		Padding = UDim.new(0, 10),
+		Padding = UDim.new(0, 8),
 		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		VerticalAlignment = Enum.VerticalAlignment.Bottom,
@@ -6354,23 +6767,21 @@ function Library:CreateWindow(config)
 		_modeMaid = Maid.new(),
 		_modeTransitionId = 0,
 		_screenGui = screenGui,
-		_shadow = shadow,
-		_shadowScale = shadowScale,
 		_outline = outline,
 		_outlineStroke = outlineStroke,
 		_outlineScale = outlineScale,
 		_main = main,
 		_uiScale = uiScale,
+		_body = body,
 		_sidebar = sidebar,
-		_sidebarBottomPatch = sidebarBottomPatch,
-		_sidebarDivider = sidebarDivider,
+		_sidebarWidth = initialSidebarWidth,
 		_content = content,
 		_titleLabel = titleLabel,
 		_subtitleLabel = subtitleLabel,
 		_tabsContainer = tabsContainer,
 		_settingsTabsContainer = settingsTabsContainer,
 		_currentTabLabel = currentTabLabel,
-		_topbarAccent = topbarAccent,
+		_searchGroup = searchGroup,
 		_searchContainer = searchContainer,
 		_searchStroke = searchStroke,
 		_searchIcon = searchIcon,
@@ -6386,25 +6797,27 @@ function Library:CreateWindow(config)
 		_maxSearchResults = math.max(tonumber(config.MaxSearchResults) or DEFAULT_SEARCH_RESULTS, 1),
 		_pageContainer = pageContainer,
 		_settingsPageContainer = settingsPageContainer,
-		_settingsViewport = settingsViewport,
 		_settingsBackdrop = settingsBackdrop,
 		_settingsPanel = settingsPanel,
 		_settingsPanelOpen = false,
+		_settingsDocked = true,
 		_settingsPanelWidth = initialSettingsWidth,
 		_settingsGameIcon = settingsGameIcon,
 		_settingsGameNameLabel = settingsGameNameLabel,
 		_settingsGameCreatorLabel = settingsGameCreatorLabel,
+		_bottomSettingsIcon = bottomSettingsIcon,
+		_bottomSettingsDot = bottomSettingsDot,
 		_scaleLabel = scaleLabel,
 		_scaleControls = scaleControls,
 		_nowPlaying = nowPlaying,
 		_gameIcon = gameIcon,
 		_gameNameLabel = gameNameLabel,
 		_gameCreatorLabel = gameCreatorLabel,
-		_gameStatus = gameStatus,
 		_sessionTimerContainer = sessionTimerContainer,
 		_sessionTimerFill = sessionTimerFill,
 		_sessionTimerKnob = sessionTimerKnob,
 		_sessionElapsedLabel = sessionElapsedLabel,
+		_sessionTotalLabel = sessionTotalLabel,
 		_miniPlayer = miniPlayer,
 		_miniScale = miniScale,
 		_miniGameIcon = miniGameIcon,
@@ -6412,7 +6825,6 @@ function Library:CreateWindow(config)
 		_miniGameCreatorLabel = miniGameCreatorLabel,
 		_miniSessionTrack = miniSessionTrack,
 		_miniSessionFill = miniSessionFill,
-		_miniSessionKnob = miniSessionKnob,
 		_miniSessionElapsedLabel = miniSessionElapsedLabel,
 		_miniSessionTotalLabel = miniSessionTotalLabel,
 		_miniScaleLabel = miniScaleLabel,
@@ -6452,12 +6864,10 @@ function Library:CreateWindow(config)
 		_destroyed = false,
 	}, WindowMethods)
 
+	-- Keep components added inside SettingsPanel above its surface ZIndex
 	local function elevateSettingsDescendant(descendant)
-		if descendant == settingsShadow then
-			return
-		end
-		if descendant:IsA("GuiObject") and descendant.ZIndex < 60 then
-			descendant.ZIndex += 60
+		if descendant:IsA("GuiObject") and descendant.ZIndex < 30 then
+			descendant.ZIndex += 30
 		end
 	end
 	for _, descendant in ipairs(settingsPanel:GetDescendants()) do
@@ -6465,7 +6875,6 @@ function Library:CreateWindow(config)
 	end
 	maid:Give(settingsPanel.DescendantAdded:Connect(elevateSettingsDescendant))
 
-	-- Keep outline and shadow synchronized without relying on UIStroke inside the clipped frame.
 	maid:Give(main:GetPropertyChangedSignal("Position"):Connect(function()
 		window:_syncWindowLayers()
 	end))
@@ -6485,7 +6894,7 @@ function Library:CreateWindow(config)
 			window._settingsPanelConnection:Disconnect()
 			window._settingsPanelConnection = nil
 		end
-		for _, key in ipairs({ "_settingsPanelTween", "_settingsBackdropTween" }) do
+		for _, key in ipairs({ "_settingsPanelTween", "_settingsBackdropTween", "_settingsContentTween" }) do
 			if window[key] then
 				window[key]:Cancel()
 				window[key] = nil
@@ -6515,90 +6924,71 @@ function Library:CreateWindow(config)
 		end
 	end))
 
-	bindInteractiveSurface(scaleMinus, maid, scaleMinus, scaleMinusStroke, scaleMinusScale, {
-		NormalColor = Theme.PanelAlt,
-		HoverColor = Theme.CardHover,
-		StrokeTransparency = 0.78,
-		HoverStrokeTransparency = 0.48,
+	-- Interactive states for chrome buttons
+	bindIconButton(homeButton, maid, homeButtonIcon, {
+		NormalBg = Color3.fromRGB(31, 31, 31),
+		NormalBgTransparency = 0,
+		HoverBg = Theme.InputHover,
+		HoverBgTransparency = 0,
+		PressedBg = Theme.CardPressed,
+		NormalIcon = Theme.Text,
+		HoverIcon = Theme.Text,
 	})
-	bindInteractiveSurface(scalePlus, maid, scalePlus, scalePlusStroke, scalePlusScale, {
-		NormalColor = Theme.PanelAlt,
-		HoverColor = Theme.CardHover,
-		StrokeTransparency = 0.78,
-		HoverStrokeTransparency = 0.48,
+	maid:Give(homeButton.MouseButton1Click:Connect(function()
+		for _, candidate in ipairs(window._tabs) do
+			if not candidate._destroyed and not candidate._isSettings then
+				window:SelectTab(candidate)
+				break
+			end
+		end
+	end))
+	bindIconButton(minimizeButton, maid, minimizeIcon)
+	bindIconButton(closeButton, maid, windowCloseIcon, {
+		HoverBg = Theme.Danger,
+		PressedBg = Color3.fromRGB(196, 16, 35),
+		NormalIcon = Theme.Subtext,
+		HoverIcon = Theme.Text,
 	})
-	bindInteractiveSurface(miniScaleMinus, maid, miniScaleMinus, miniScaleMinusStroke, miniScaleMinusScale, {
-		NormalColor = Color3.fromRGB(22, 22, 22),
-		HoverColor = Color3.fromRGB(38, 38, 38),
-		StrokeColor = Theme.Text,
-		HoverStrokeColor = Theme.AccentHover,
-		StrokeTransparency = 0.74,
-		HoverStrokeTransparency = 0.24,
-	})
-	bindInteractiveSurface(miniScalePlus, maid, miniScalePlus, miniScalePlusStroke, miniScalePlusScale, {
-		NormalColor = Color3.fromRGB(22, 22, 22),
-		HoverColor = Color3.fromRGB(38, 38, 38),
-		StrokeColor = Theme.Text,
-		HoverStrokeColor = Theme.AccentHover,
-		StrokeTransparency = 0.74,
-		HoverStrokeTransparency = 0.24,
-	})
-	bindInteractiveSurface(minimizeButton, maid, minimizeButton, minimizeStroke, minimizeScale, {
-		NormalColor = Theme.Card,
-		HoverColor = Theme.CardHover,
-		StrokeTransparency = 0.78,
-		HoverStrokeTransparency = 0.38,
-	})
-	bindInteractiveSurface(expandButton, maid, expandButton, expandStroke, expandScale, {
-		NormalColor = Color3.fromRGB(22, 22, 22),
-		HoverColor = Color3.fromRGB(38, 38, 38),
-		StrokeColor = Theme.Text,
-		HoverStrokeColor = Theme.AccentHover,
-		StrokeTransparency = 0.68,
-		HoverStrokeTransparency = 0.18,
-	})
-	bindInteractiveSurface(settingsCloseButton, maid, settingsCloseButton, settingsCloseStroke, settingsCloseScale, {
-		NormalColor = Theme.Card,
-		HoverColor = Theme.Danger,
-		PressedColor = Theme.Danger,
-		StrokeTransparency = 0.72,
-		HoverStrokeTransparency = 0.2,
-		HoverStrokeColor = Theme.Danger,
-	})
-	bindInteractiveSurface(closeButton, maid, closeButton, closeStroke, closeScale, {
-		NormalColor = Theme.Card,
-		HoverColor = Theme.Danger,
-		PressedColor = Theme.Danger,
-		StrokeColor = Theme.Stroke,
-		HoverStrokeColor = Theme.Danger,
-		StrokeTransparency = 0.78,
-		HoverStrokeTransparency = 0.28,
-	})
+	bindIconButton(settingsCloseButton, maid, settingsCloseIcon)
+	bindIconButton(scaleMinus, maid, scaleMinusIcon)
+	bindIconButton(scalePlus, maid, scalePlusIcon)
+	bindIconButton(miniScaleMinus, maid, miniScaleMinusIcon)
+	bindIconButton(miniScalePlus, maid, miniScalePlusIcon)
+	bindIconButton(expandButton, maid, expandIcon)
 
-	for _, item in ipairs({
-		{ scaleMinus, scaleMinusIcon, Theme.Subtext },
-		{ scalePlus, scalePlusIcon, Theme.Subtext },
-		{ miniScaleMinus, miniScaleMinusIcon, Theme.Text },
-		{ miniScalePlus, miniScalePlusIcon, Theme.Text },
-		{ minimizeButton, minimizeIcon, Theme.Subtext },
-		{ expandButton, expandIcon, Theme.Text },
-	}) do
-		local button = item[1]
-		local icon = item[2]
-		local normalColor = item[3]
-		maid:Give(button.MouseEnter:Connect(function()
-			setIconColor(icon, Theme.AccentHover, FAST_TWEEN_INFO)
+	maid:Give(bottomSettingsButton.MouseEnter:Connect(function()
+		playTween(bottomSettingsButton, FAST_TWEEN_INFO, { BackgroundTransparency = 0 })
+		if not window._settingsPanelOpen then
+			setIconColor(bottomSettingsIcon, Theme.Text, FAST_TWEEN_INFO)
+		end
+	end))
+	maid:Give(bottomSettingsButton.MouseLeave:Connect(function()
+		playTween(bottomSettingsButton, FAST_TWEEN_INFO, { BackgroundTransparency = 1 })
+		if not window._settingsPanelOpen then
+			setIconColor(bottomSettingsIcon, Theme.Subtext, FAST_TWEEN_INFO)
+		end
+	end))
+	maid:Give(bottomSettingsButton.MouseButton1Click:Connect(function()
+		window:ToggleSettingsPanel()
+	end))
+
+	for _, scaleBtn in ipairs({ scaleLabel, miniScaleLabel }) do
+		maid:Give(scaleBtn.MouseEnter:Connect(function()
+			playTween(scaleBtn, FAST_TWEEN_INFO, {
+				BackgroundTransparency = 0,
+				TextColor3 = Theme.Text,
+			})
 		end))
-		maid:Give(button.MouseLeave:Connect(function()
-			setIconColor(icon, normalColor, FAST_TWEEN_INFO)
+		maid:Give(scaleBtn.MouseLeave:Connect(function()
+			playTween(scaleBtn, FAST_TWEEN_INFO, {
+				BackgroundTransparency = 1,
+				TextColor3 = Theme.Subtext,
+			})
+		end))
+		maid:Give(scaleBtn.MouseButton1Click:Connect(function()
+			window:SetScale(1)
 		end))
 	end
-	maid:Give(closeButton.MouseEnter:Connect(function()
-		setIconColor(windowCloseIcon, Theme.Text, FAST_TWEEN_INFO)
-	end))
-	maid:Give(closeButton.MouseLeave:Connect(function()
-		setIconColor(windowCloseIcon, Theme.Subtext, FAST_TWEEN_INFO)
-	end))
 
 	local function changeScale(delta)
 		window:SetScale(window:GetScale() + delta)
@@ -6636,6 +7026,7 @@ function Library:CreateWindow(config)
 		end
 	end))
 
+	-- Window Dragging (Topbar)
 	local dragging = false
 	local dragInput = nil
 	local dragStart = Vector2.new()
@@ -6657,7 +7048,6 @@ function Library:CreateWindow(config)
 		if not dragging then
 			return
 		end
-
 		local isMouseMovement = input.UserInputType == Enum.UserInputType.MouseMovement
 		local isTrackedTouch = dragInput and dragInput.UserInputType == Enum.UserInputType.Touch and input == dragInput
 		if not isMouseMovement and not isTrackedTouch then
@@ -6683,6 +7073,7 @@ function Library:CreateWindow(config)
 		end
 	end))
 
+	-- Mini Player Dragging
 	local miniDragging = false
 	local miniDragInput = nil
 	local miniDragStart = Vector2.new()
@@ -6710,7 +7101,6 @@ function Library:CreateWindow(config)
 		if not miniDragging then
 			return
 		end
-
 		local isMouseMovement = input.UserInputType == Enum.UserInputType.MouseMovement
 		local isTrackedTouch = miniDragInput
 			and miniDragInput.UserInputType == Enum.UserInputType.Touch
@@ -6722,7 +7112,11 @@ function Library:CreateWindow(config)
 		local camera = Workspace.CurrentCamera
 		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
 		local currentPosition = Vector2.new(input.Position.X, input.Position.Y)
-		local desiredAnchor = miniStartAnchor + (currentPosition - miniDragStart)
+		local dragDelta = currentPosition - miniDragStart
+		if not window._miniWasDragged and dragDelta.Magnitude < 4 then
+			return
+		end
+		local desiredAnchor = miniStartAnchor + dragDelta
 		local renderedSize = MINI_PLAYER_SIZE * (window._miniEffectiveScale or 1)
 
 		desiredAnchor = Vector2.new(
@@ -6732,7 +7126,8 @@ function Library:CreateWindow(config)
 
 		window._miniWasDragged = true
 		miniPlayer.AnchorPoint = Vector2.new(1, 1)
-		miniPlayer.Position = UDim2.fromOffset(desiredAnchor.X, desiredAnchor.Y)
+		miniPlayer.Position =
+			UDim2.fromScale(desiredAnchor.X / math.max(viewport.X, 1), desiredAnchor.Y / math.max(viewport.Y, 1))
 	end))
 
 	maid:Give(UserInputService.InputEnded:Connect(function(input)
@@ -6746,6 +7141,7 @@ function Library:CreateWindow(config)
 		end
 	end))
 
+	-- Global Keybind toggle
 	maid:Give(UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
 		if window._capturedKeybindInput == input then
 			window._capturedKeybindInput = nil
@@ -6772,6 +7168,7 @@ function Library:CreateWindow(config)
 		window:_bindCurrentCamera()
 	end))
 
+	-- Automatic experience metadata lookup
 	if config.GameCreator == nil or config.GameName == nil then
 		local infoTaskId
 		infoTaskId = maid:Give(task.spawn(function()
