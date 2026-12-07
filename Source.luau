@@ -9,6 +9,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local HttpService = game:GetService("HttpService")
 
 local Library = {
 	Version = "3.0.0",
@@ -55,7 +56,7 @@ local TWEEN_INFO = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirect
 local FAST_TWEEN_INFO = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local POP_TWEEN_INFO = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 local FADE_TWEEN_INFO = TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-local CLOSE_TWEEN_INFO = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+local CLOSE_TWEEN_INFO = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- Library owner recognition (unlocks owner-only Loading configuration in Settings)
 local OWNER_USER_IDS = {
@@ -169,6 +170,12 @@ local ICON_FALLBACKS = {
 	["refresh-cw"] = "↻",
 	["panel-right"] = "◫",
 	["disc-3"] = "◉",
+	["circle-user"] = "◉",
+	["save"] = "▤",
+	["folder"] = "▣",
+	["trash-2"] = "×",
+	["star"] = "★",
+	["rotate-ccw"] = "↺",
 }
 
 local NOTIFICATION_STYLES = {
@@ -863,6 +870,602 @@ local function bindIconButton(button, maid, icon, options)
 	end))
 end
 
+local ConfigManager = {}
+ConfigManager.__index = ConfigManager
+
+local function getExecutorFs()
+	local env = (type(getgenv) == "function" and getgenv()) or _G
+	local function pick(name)
+		local fn = env and env[name]
+		if type(fn) == "function" then
+			return fn
+		end
+		if type(_G) == "table" and type(_G[name]) == "function" then
+			return _G[name]
+		end
+		return nil
+	end
+
+	local isfolderFn = pick("isfolder")
+	local makefolderFn = pick("makefolder")
+	local writefileFn = pick("writefile")
+	local readfileFn = pick("readfile")
+	local isfileFn = pick("isfile")
+	local delfileFn = pick("delfile")
+	local listfilesFn = pick("listfiles")
+
+	local available = type(isfolderFn) == "function"
+		and type(makefolderFn) == "function"
+		and type(writefileFn) == "function"
+		and type(readfileFn) == "function"
+		and type(isfileFn) == "function"
+		and type(delfileFn) == "function"
+		and type(listfilesFn) == "function"
+
+	return {
+		available = available,
+		isfolder = isfolderFn,
+		makefolder = makefolderFn,
+		writefile = writefileFn,
+		readfile = readfileFn,
+		isfile = isfileFn,
+		delfile = delfileFn,
+		listfiles = listfilesFn,
+	}
+end
+
+local function sanitizePathSegment(value, fallback)
+	local cleaned = tostring(value or "")
+	cleaned = string.gsub(cleaned, "^%s+", "")
+	cleaned = string.gsub(cleaned, "%s+$", "")
+	cleaned = string.gsub(cleaned, '[<>:"/\\|%?%*%c]', "_")
+	cleaned = string.gsub(cleaned, "%s+", "_")
+	cleaned = string.gsub(cleaned, "_+", "_")
+	cleaned = string.gsub(cleaned, "^[._]+", "")
+	cleaned = string.gsub(cleaned, "[._]+$", "")
+	if cleaned == "" then
+		return fallback or "Default"
+	end
+	if string.lower(cleaned) == "_autoload" then
+		cleaned = "autoload_cfg"
+	end
+	return string.sub(cleaned, 1, 48)
+end
+
+local function normalizeConfigName(name)
+	if type(name) ~= "string" then
+		return nil
+	end
+	local trimmed = string.gsub(name, "^%s+", "")
+	trimmed = string.gsub(trimmed, "%s+$", "")
+	if trimmed == "" then
+		return nil
+	end
+	return string.sub(trimmed, 1, 40)
+end
+
+local function ensureFolderRecursive(fs, folderPath)
+	if not fs.available then
+		return false
+	end
+	local normalized = string.gsub(folderPath, "\\", "/")
+	local current = ""
+	for segment in string.gmatch(normalized, "[^/]+") do
+		current = current == "" and segment or (current .. "/" .. segment)
+		local okExists, exists = pcall(fs.isfolder, current)
+		if not okExists or not exists then
+			pcall(fs.makefolder, current)
+		end
+	end
+	local okFinal, finalExists = pcall(fs.isfolder, normalized)
+	return okFinal and finalExists == true
+end
+
+function ConfigManager.new(window, folderName)
+	local fs = getExecutorFs()
+	local rawFolder = type(folderName) == "string" and string.gsub(folderName, "\\", "/") or ""
+	rawFolder = string.gsub(rawFolder, "^/+", "")
+	rawFolder = string.gsub(rawFolder, "/+$", "")
+	if rawFolder == "" then
+		rawFolder = "SpotifyUI/" .. sanitizePathSegment(window._titleLabel and window._titleLabel.Text or "Default", "Default")
+	end
+
+	local self = setmetatable({
+		_window = window,
+		_fs = fs,
+		_folder = rawFolder,
+		_autoloadFile = rawFolder .. "/_autoload.json",
+		_entries = {},
+		_entryOrder = {},
+		_listeners = {},
+		_activeConfig = nil,
+		_autoloadRan = false,
+		_memoryStore = {},
+		_memoryAutoload = nil,
+	}, ConfigManager)
+
+	if fs.available then
+		ensureFolderRecursive(fs, rawFolder)
+	end
+
+	return self
+end
+
+function ConfigManager:IsPersistent()
+	return self._fs.available == true
+end
+
+function ConfigManager:GetFolder()
+	return self._folder
+end
+
+function ConfigManager:GetActiveConfig()
+	return self._activeConfig
+end
+
+function ConfigManager:_notifyChanged()
+	for _, callback in ipairs(table.clone(self._listeners)) do
+		safeCallback(callback)
+	end
+end
+
+function ConfigManager:OnChanged(callback)
+	if type(callback) ~= "function" then
+		return function() end
+	end
+	table.insert(self._listeners, callback)
+	return function()
+		for index, existing in ipairs(self._listeners) do
+			if existing == callback then
+				table.remove(self._listeners, index)
+				break
+			end
+		end
+	end
+end
+
+function ConfigManager:Register(entry)
+	local baseFlag = tostring(entry.Flag or "Item")
+	local flag = baseFlag
+	local suffix = 2
+	while self._entries[flag] ~= nil do
+		flag = baseFlag .. "#" .. tostring(suffix)
+		suffix += 1
+	end
+
+	entry.Flag = flag
+	self._entries[flag] = entry
+	table.insert(self._entryOrder, flag)
+
+	return function()
+		if self._entries[flag] == entry then
+			self._entries[flag] = nil
+			for index, existingFlag in ipairs(self._entryOrder) do
+				if existingFlag == flag then
+					table.remove(self._entryOrder, index)
+					break
+				end
+			end
+		end
+	end
+end
+
+function ConfigManager:_resolveFilePath(name)
+	local safeKey = sanitizePathSegment(name, "Config")
+	return self._folder .. "/" .. safeKey .. ".json", safeKey
+end
+
+function ConfigManager:_readPayloadByName(name)
+	local cleanName = normalizeConfigName(name)
+	if not cleanName then
+		return nil, nil
+	end
+
+	if self._fs.available then
+		local directPath = self:_resolveFilePath(cleanName)
+		local okExists, exists = pcall(self._fs.isfile, directPath)
+		if okExists and exists then
+			local okRead, raw = pcall(self._fs.readfile, directPath)
+			if okRead and type(raw) == "string" then
+				local okDecode, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+				if okDecode and type(decoded) == "table" then
+					return decoded, directPath
+				end
+			end
+		end
+
+		local okList, files = pcall(self._fs.listfiles, self._folder)
+		if okList and type(files) == "table" then
+			local targetLower = string.lower(cleanName)
+			for _, filePath in ipairs(files) do
+				local normPath = string.gsub(tostring(filePath), "\\", "/")
+				if string.sub(string.lower(normPath), -5) == ".json" and not string.find(string.lower(normPath), "/_autoload%.json$") then
+					local okRead, raw = pcall(self._fs.readfile, filePath)
+					if okRead and type(raw) == "string" then
+						local okDecode, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+						if okDecode and type(decoded) == "table" and string.lower(tostring(decoded.name or "")) == targetLower then
+							return decoded, filePath
+						end
+					end
+				end
+			end
+		end
+		return nil, nil
+	end
+
+	local _, safeKey = self:_resolveFilePath(cleanName)
+	local payload = self._memoryStore[safeKey]
+	if payload then
+		return payload, safeKey
+	end
+	local targetLower = string.lower(cleanName)
+	for key, stored in pairs(self._memoryStore) do
+		if string.lower(tostring(stored.name or "")) == targetLower then
+			return stored, key
+		end
+	end
+	return nil, nil
+end
+
+function ConfigManager:Capture()
+	local values = {}
+	local count = 0
+	for _, flag in ipairs(self._entryOrder) do
+		local entry = self._entries[flag]
+		if entry and type(entry.Get) == "function" then
+			local ok, value = pcall(entry.Get)
+			if ok and value ~= nil then
+				values[flag] = value
+				count += 1
+			end
+		end
+	end
+	return values, count
+end
+
+function ConfigManager:Apply(values)
+	if type(values) ~= "table" then
+		return 0
+	end
+	local applied = 0
+	for _, flag in ipairs(self._entryOrder) do
+		local entry = self._entries[flag]
+		local storedValue = values[flag]
+		if entry and storedValue ~= nil and type(entry.Set) == "function" then
+			local ok = pcall(entry.Set, storedValue)
+			if ok then
+				applied += 1
+			end
+		end
+	end
+	return applied
+end
+
+function ConfigManager:Save(name)
+	local cleanName = normalizeConfigName(name)
+	if not cleanName then
+		return false, "Enter a config name first."
+	end
+
+	local values, count = self:Capture()
+	local payload = {
+		name = cleanName,
+		version = Library.Version,
+		updatedAt = os.time(),
+		count = count,
+		values = values,
+	}
+
+	if self._fs.available then
+		ensureFolderRecursive(self._fs, self._folder)
+		local filePath = self:_resolveFilePath(cleanName)
+		local okEncode, encoded = pcall(HttpService.JSONEncode, HttpService, payload)
+		if not okEncode then
+			return false, "Failed to encode config JSON."
+		end
+		local okWrite, writeErr = pcall(self._fs.writefile, filePath, encoded)
+		if not okWrite then
+			return false, tostring(writeErr or "Failed to write config file.")
+		end
+	else
+		local _, safeKey = self:_resolveFilePath(cleanName)
+		self._memoryStore[safeKey] = payload
+	end
+
+	self._activeConfig = cleanName
+	self:_notifyChanged()
+	return true, cleanName
+end
+
+function ConfigManager:Load(name)
+	local cleanName = normalizeConfigName(name)
+	if not cleanName then
+		return false, "Invalid config name."
+	end
+
+	local payload = self:_readPayloadByName(cleanName)
+	if not payload or type(payload.values) ~= "table" then
+		return false, "Config not found."
+	end
+
+	local applied = self:Apply(payload.values)
+	self._activeConfig = tostring(payload.name or cleanName)
+	self:_notifyChanged()
+	return true, applied
+end
+
+function ConfigManager:Delete(name)
+	local cleanName = normalizeConfigName(name)
+	if not cleanName then
+		return false, "Invalid config name."
+	end
+
+	local payload, locator = self:_readPayloadByName(cleanName)
+	if not payload or not locator then
+		return false, "Config not found."
+	end
+
+	local deletedDisplayName = tostring(payload.name or cleanName)
+	if self._fs.available then
+		local okDel, delErr = pcall(self._fs.delfile, locator)
+		if not okDel then
+			return false, tostring(delErr or "Failed to delete config file.")
+		end
+	else
+		self._memoryStore[locator] = nil
+	end
+
+	local currentAutoload = self:GetAutoload()
+	if currentAutoload and string.lower(currentAutoload) == string.lower(deletedDisplayName) then
+		self:ClearAutoload()
+	end
+	if self._activeConfig and string.lower(self._activeConfig) == string.lower(deletedDisplayName) then
+		self._activeConfig = nil
+	end
+
+	self:_notifyChanged()
+	return true, deletedDisplayName
+end
+
+function ConfigManager:Rename(oldName, newName)
+	local cleanOld = normalizeConfigName(oldName)
+	local cleanNew = normalizeConfigName(newName)
+	if not cleanOld or not cleanNew then
+		return false, "Provide both current and new config names."
+	end
+
+	local payload, oldLocator = self:_readPayloadByName(cleanOld)
+	if not payload or not oldLocator then
+		return false, "Original config not found."
+	end
+
+	local existingTarget, targetLocator = self:_readPayloadByName(cleanNew)
+	if existingTarget and targetLocator ~= oldLocator then
+		return false, "A config with that name already exists."
+	end
+
+	local previousDisplayName = tostring(payload.name or cleanOld)
+	payload.name = cleanNew
+	payload.updatedAt = os.time()
+
+	if self._fs.available then
+		ensureFolderRecursive(self._fs, self._folder)
+		local newPath = self:_resolveFilePath(cleanNew)
+		local okEncode, encoded = pcall(HttpService.JSONEncode, HttpService, payload)
+		if not okEncode then
+			return false, "Failed to encode config JSON."
+		end
+		local okWrite, writeErr = pcall(self._fs.writefile, newPath, encoded)
+		if not okWrite then
+			return false, tostring(writeErr or "Failed to write renamed config.")
+		end
+		if string.lower(string.gsub(tostring(oldLocator), "\\", "/")) ~= string.lower(string.gsub(newPath, "\\", "/")) then
+			pcall(self._fs.delfile, oldLocator)
+		end
+	else
+		local _, newKey = self:_resolveFilePath(cleanNew)
+		self._memoryStore[newKey] = payload
+		if oldLocator ~= newKey then
+			self._memoryStore[oldLocator] = nil
+		end
+	end
+
+	local currentAutoload = self:GetAutoload()
+	if currentAutoload and string.lower(currentAutoload) == string.lower(previousDisplayName) then
+		self:SetAutoload(cleanNew)
+	end
+	if self._activeConfig and string.lower(self._activeConfig) == string.lower(previousDisplayName) then
+		self._activeConfig = cleanNew
+	end
+
+	self:_notifyChanged()
+	return true, cleanNew
+end
+
+function ConfigManager:GetAutoload()
+	if self._fs.available then
+		local okExists, exists = pcall(self._fs.isfile, self._autoloadFile)
+		if not okExists or not exists then
+			return nil
+		end
+		local okRead, raw = pcall(self._fs.readfile, self._autoloadFile)
+		if not okRead or type(raw) ~= "string" then
+			return nil
+		end
+		local okDecode, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+		if okDecode and type(decoded) == "table" and type(decoded.config) == "string" and decoded.config ~= "" then
+			return decoded.config
+		end
+		return nil
+	end
+	return self._memoryAutoload
+end
+
+function ConfigManager:SetAutoload(name)
+	local cleanName = normalizeConfigName(name)
+	if not cleanName then
+		return false, "Invalid config name."
+	end
+	local payload = self:_readPayloadByName(cleanName)
+	if not payload then
+		return false, "Save the config before setting autoload."
+	end
+
+	local displayName = tostring(payload.name or cleanName)
+	if self._fs.available then
+		ensureFolderRecursive(self._fs, self._folder)
+		local okEncode, encoded = pcall(HttpService.JSONEncode, HttpService, {
+			config = displayName,
+			updatedAt = os.time(),
+		})
+		if not okEncode then
+			return false, "Failed to encode autoload file."
+		end
+		local okWrite, writeErr = pcall(self._fs.writefile, self._autoloadFile, encoded)
+		if not okWrite then
+			return false, tostring(writeErr or "Failed to write autoload file.")
+		end
+	else
+		self._memoryAutoload = displayName
+	end
+
+	self:_notifyChanged()
+	return true, displayName
+end
+
+function ConfigManager:ClearAutoload()
+	if self._fs.available then
+		local okExists, exists = pcall(self._fs.isfile, self._autoloadFile)
+		if okExists and exists then
+			pcall(self._fs.delfile, self._autoloadFile)
+		end
+	else
+		self._memoryAutoload = nil
+	end
+	self:_notifyChanged()
+	return true
+end
+
+function ConfigManager:List()
+	local items = {}
+	local autoloadName = self:GetAutoload()
+	local autoloadLower = autoloadName and string.lower(autoloadName) or nil
+	local activeLower = self._activeConfig and string.lower(self._activeConfig) or nil
+
+	if self._fs.available then
+		ensureFolderRecursive(self._fs, self._folder)
+		local okList, files = pcall(self._fs.listfiles, self._folder)
+		if okList and type(files) == "table" then
+			for _, filePath in ipairs(files) do
+				local normPath = string.gsub(tostring(filePath), "\\", "/")
+				local lowerPath = string.lower(normPath)
+				if string.sub(lowerPath, -5) == ".json" and not string.find(lowerPath, "/_autoload%.json$") then
+					local okRead, raw = pcall(self._fs.readfile, filePath)
+					if okRead and type(raw) == "string" then
+						local okDecode, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+						if okDecode and type(decoded) == "table" and type(decoded.values) == "table" then
+							local baseName = string.match(normPath, "([^/]+)%.json$") or "Config"
+							local displayName = tostring(decoded.name or baseName)
+							local count = tonumber(decoded.count)
+							if not count then
+								count = 0
+								for _ in pairs(decoded.values) do
+									count += 1
+								end
+							end
+							table.insert(items, {
+								Name = displayName,
+								UpdatedAt = tonumber(decoded.updatedAt) or 0,
+								Count = count,
+								IsAutoload = autoloadLower ~= nil and string.lower(displayName) == autoloadLower,
+								IsActive = activeLower ~= nil and string.lower(displayName) == activeLower,
+							})
+						end
+					end
+				end
+			end
+		end
+	else
+		for _, payload in pairs(self._memoryStore) do
+			local displayName = tostring(payload.name or "Config")
+			local count = tonumber(payload.count) or 0
+			table.insert(items, {
+				Name = displayName,
+				UpdatedAt = tonumber(payload.updatedAt) or 0,
+				Count = count,
+				IsAutoload = autoloadLower ~= nil and string.lower(displayName) == autoloadLower,
+				IsActive = activeLower ~= nil and string.lower(displayName) == activeLower,
+			})
+		end
+	end
+
+	table.sort(items, function(a, b)
+		if a.IsAutoload ~= b.IsAutoload then
+			return a.IsAutoload
+		end
+		if a.UpdatedAt ~= b.UpdatedAt then
+			return a.UpdatedAt > b.UpdatedAt
+		end
+		return string.lower(a.Name) < string.lower(b.Name)
+	end)
+
+	return items
+end
+
+function ConfigManager:TryAutoload(notifyUser)
+	if self._autoloadRan then
+		return false, nil
+	end
+	self._autoloadRan = true
+
+	local autoloadName = self:GetAutoload()
+	if not autoloadName then
+		return false, nil
+	end
+
+	local ok, applied = self:Load(autoloadName)
+	if ok and notifyUser ~= false and self._window and not self._window._destroyed then
+		self._window:Notify({
+			Type = "Success",
+			Title = "Config Autoloaded",
+			Content = string.format("Loaded \"%s\" (%d settings).", autoloadName, tonumber(applied) or 0),
+			Duration = 3,
+		})
+	end
+	return ok, autoloadName
+end
+
+local function registerConfigComponent(section, maid, kind, config, getter, setter)
+	if not section or not section._window or not section._window._configManager then
+		return
+	end
+	if config.IgnoreConfig == true then
+		return
+	end
+	if section._tab and section._tab._isProfile then
+		return
+	end
+
+	local flag = type(config.Flag) == "string" and config.Flag ~= "" and config.Flag
+		or string.format(
+			"%s/%s/%s/%s",
+			tostring(section._tab and section._tab._name or "Tab"),
+			tostring(section._name or "General"),
+			tostring(kind),
+			tostring(config.Text or kind)
+		)
+
+	local unregister = section._window._configManager:Register({
+		Flag = flag,
+		Tab = section._tab,
+		Section = section,
+		Kind = kind,
+		Get = getter,
+		Set = setter,
+	})
+	maid:Give(unregister)
+end
+
 local function registerComponentSearch(section, maid, root, metadata)
 	local controller = section._window._searchController
 	if not controller then
@@ -1243,6 +1846,11 @@ function SectionMethods:CreateToggle(config)
 			}
 		end,
 	})
+	registerConfigComponent(self, maid, "Toggle", config, function()
+		return value
+	end, function(savedValue)
+		setValue(savedValue == true, true)
+	end)
 	return attachComponentLifecycle(api, maid, row)
 end
 
@@ -1479,6 +2087,13 @@ function SectionMethods:CreateSlider(config)
 			}
 		end,
 	})
+	registerConfigComponent(self, maid, "Slider", config, function()
+		return value
+	end, function(savedValue)
+		if type(savedValue) == "number" then
+			setValue(savedValue, true, true)
+		end
+	end)
 	return attachComponentLifecycle(api, maid, row, function()
 		dragging = false
 		dragInput = nil
@@ -2091,6 +2706,24 @@ function SectionMethods:CreateDropdown(config)
 			}
 		end,
 	})
+	registerConfigComponent(self, maid, "Dropdown", config, function()
+		if multi then
+			return table.clone(getMultiValues())
+		end
+		return value == nil and false or value
+	end, function(savedValue)
+		if multi then
+			if type(savedValue) == "table" then
+				api:SetValue(savedValue, true)
+			end
+		else
+			if savedValue == false then
+				api:Clear(true)
+			else
+				api:SetValue(savedValue, true)
+			end
+		end
+	end)
 	return attachComponentLifecycle(api, maid, row)
 end
 
@@ -2247,6 +2880,11 @@ function SectionMethods:CreateInput(config)
 			}
 		end,
 	})
+	registerConfigComponent(self, maid, "Input", config, function()
+		return textBox.Text
+	end, function(savedValue)
+		api:SetText(tostring(savedValue or ""), true)
+	end)
 	return attachComponentLifecycle(api, maid, row)
 end
 
@@ -2697,6 +3335,18 @@ function SectionMethods:CreateKeybindPicker(config)
 			}
 		end,
 	})
+	registerConfigComponent(self, maid, "Keybind", config, function()
+		return value and value.Name or false
+	end, function(savedValue)
+		if savedValue == false or savedValue == "" then
+			api:SetValue(nil, true)
+		else
+			local resolvedKey = normalizeKeyCode(savedValue)
+			if resolvedKey then
+				api:SetValue(resolvedKey, true)
+			end
+		end
+	end)
 	return attachComponentLifecycle(api, maid, row, stopListening)
 end
 
@@ -4810,6 +5460,7 @@ function WindowMethods:CreateTab(nameOrConfig, iconOverride)
 	local tabConfig = normalizeTabConfig(nameOrConfig, iconOverride)
 	local tabName = tabConfig.Name
 	local isSettings = tabConfig.IsSettings == true
+	local isProfile = tabConfig.IsProfile == true
 
 	if
 		not tabConfig._Internal
@@ -4819,16 +5470,25 @@ function WindowMethods:CreateTab(nameOrConfig, iconOverride)
 	then
 		return self._settingsTab
 	end
+	if
+		not tabConfig._Internal
+		and string.lower(tabName) == "profile"
+		and self._profileTab
+		and not self._profileTab._destroyed
+	then
+		return self._profileTab
+	end
 
 	local tabMaid = createComponentMaid(self)
-	local buttonParent = isSettings and self._settingsTabsContainer or self._tabsContainer
+	local buttonParent = isSettings and self._settingsTabsContainer
+		or (isProfile and self._profileTabsContainer or self._tabsContainer)
 	local tabButton = makeTextButton(buttonParent, {
 		Name = "TabButton_" .. tabName,
 		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundColor3 = Theme.Selected,
 		BackgroundTransparency = 1,
 		Text = "",
-		LayoutOrder = isSettings and 1 or (#self._tabs + 1),
+		LayoutOrder = (isSettings or isProfile) and 1 or (#self._tabs + 1),
 		ZIndex = 7,
 	})
 	addCorner(tabButton, RADIUS_MD)
@@ -4909,6 +5569,7 @@ function WindowMethods:CreateTab(nameOrConfig, iconOverride)
 		_sections = {},
 		_maid = tabMaid,
 		_isSettings = isSettings,
+		_isProfile = isProfile,
 		_destroyed = false,
 	}, TabMethods)
 
@@ -4947,6 +5608,8 @@ function WindowMethods:CreateTab(nameOrConfig, iconOverride)
 	table.insert(self._tabs, tab)
 	if isSettings then
 		self._settingsTab = tab
+	elseif isProfile then
+		self._profileTab = tab
 	elseif not self._currentTab then
 		self:SelectTab(tab)
 	end
@@ -5008,6 +5671,950 @@ function WindowMethods:SelectTab(tabOrName)
 	self._currentTab = target
 	self._currentTabLabel.Text = target._name
 	return true
+end
+
+function WindowMethods:GetConfigManager()
+	return self._configManager
+end
+
+function WindowMethods:GetProfileTab()
+	return self._profileTab
+end
+
+function WindowMethods:SaveConfig(name)
+	if not self._configManager then
+		return false, "Config manager unavailable."
+	end
+	return self._configManager:Save(name)
+end
+
+function WindowMethods:LoadConfig(name)
+	if not self._configManager then
+		return false, "Config manager unavailable."
+	end
+	return self._configManager:Load(name)
+end
+
+function WindowMethods:DeleteConfig(name)
+	if not self._configManager then
+		return false, "Config manager unavailable."
+	end
+	return self._configManager:Delete(name)
+end
+
+function WindowMethods:RenameConfig(oldName, newName)
+	if not self._configManager then
+		return false, "Config manager unavailable."
+	end
+	return self._configManager:Rename(oldName, newName)
+end
+
+function WindowMethods:SetAutoloadConfig(name)
+	if not self._configManager then
+		return false, "Config manager unavailable."
+	end
+	return self._configManager:SetAutoload(name)
+end
+
+function WindowMethods:ClearAutoloadConfig()
+	if not self._configManager then
+		return false, "Config manager unavailable."
+	end
+	return self._configManager:ClearAutoload()
+end
+
+function WindowMethods:GetAutoloadConfig()
+	if not self._configManager then
+		return nil
+	end
+	return self._configManager:GetAutoload()
+end
+
+function WindowMethods:ListConfigs()
+	if not self._configManager then
+		return {}
+	end
+	return self._configManager:List()
+end
+
+function WindowMethods:_createProfileTab()
+	if self._profileTab and not self._profileTab._destroyed then
+		return self._profileTab
+	end
+
+	local profileTab = self:CreateTab({
+		Name = "Profile",
+		Icon = "circle-user",
+		IsProfile = true,
+		_Internal = true,
+	})
+
+	local scroll = profileTab._scroll
+	local configManager = self._configManager
+	local localPlayer = Players.LocalPlayer
+	local displayName = localPlayer and localPlayer.DisplayName or "Player"
+	local username = localPlayer and localPlayer.Name or "local"
+	local userId = localPlayer and localPlayer.UserId or 0
+
+	local rootContainer = create("Frame", {
+		Name = "ProfileRoot",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+		ZIndex = 8,
+		Parent = scroll,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 10),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = rootContainer,
+	})
+
+	-- 1. Profile Hero Card (#181818, Spotify Encore style)
+	local heroCard = create("Frame", {
+		Name = "ProfileHero",
+		Size = UDim2.new(1, 0, 0, 88),
+		BackgroundColor3 = Theme.PanelAlt,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+		ZIndex = 9,
+		Parent = rootContainer,
+	})
+	addCorner(heroCard, RADIUS_MD)
+	create("UIPadding", {
+		PaddingTop = UDim.new(0, 14),
+		PaddingBottom = UDim.new(0, 14),
+		PaddingLeft = UDim.new(0, 16),
+		PaddingRight = UDim.new(0, 16),
+		Parent = heroCard,
+	})
+
+	local avatarHolder = create("Frame", {
+		Name = "AvatarHolder",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(56, 56),
+		BackgroundColor3 = Theme.CardHover,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 10,
+		Parent = heroCard,
+	})
+	addCorner(avatarHolder, RADIUS_PILL)
+
+	if userId > 0 then
+		create("ImageLabel", {
+			Name = "Avatar",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", userId),
+			ScaleType = Enum.ScaleType.Crop,
+			ZIndex = 11,
+			Parent = avatarHolder,
+		})
+	else
+		makeIcon(avatarHolder, {
+			Icon = "circle-user",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(26, 26),
+			Color = Theme.Subtext,
+			ZIndex = 11,
+		})
+	end
+
+	local identityColumn = create("Frame", {
+		Name = "IdentityColumn",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 70, 0.5, 0),
+		Size = UDim2.new(1, -240, 0, 48),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+		Parent = heroCard,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Parent = identityColumn,
+	})
+
+	makeTextLabel(identityColumn, {
+		Name = "DisplayName",
+		Size = UDim2.new(1, 0, 0, 22),
+		Font = Enum.Font.GothamBold,
+		Text = displayName,
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 18,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		LayoutOrder = 1,
+		ZIndex = 10,
+	})
+
+	local profileMetaLabel = makeTextLabel(identityColumn, {
+		Name = "Meta",
+		Size = UDim2.new(1, 0, 0, 16),
+		Font = Enum.Font.Gotham,
+		Text = string.format("@%s  •  0 saved configs", username),
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 12,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		LayoutOrder = 2,
+		ZIndex = 10,
+	})
+
+	local autoloadBadge = create("Frame", {
+		Name = "AutoloadBadge",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(0, 30),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = Theme.Input,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+		Parent = heroCard,
+	})
+	addCorner(autoloadBadge, RADIUS_PILL)
+	create("UIPadding", {
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
+		Parent = autoloadBadge,
+	})
+	create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = autoloadBadge,
+	})
+
+	local autoloadBadgeIcon = makeIcon(autoloadBadge, {
+		Icon = "star",
+		Size = UDim2.fromOffset(13, 13),
+		Color = Theme.Subtext,
+		LayoutOrder = 1,
+		ZIndex = 11,
+	})
+
+	local autoloadBadgeText = makeTextLabel(autoloadBadge, {
+		Name = "Label",
+		Size = UDim2.fromOffset(0, 16),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Font = Enum.Font.GothamMedium,
+		Text = "No autoload",
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 11,
+		LayoutOrder = 2,
+		ZIndex = 11,
+	})
+
+	-- 2. Create / Update / Rename Config Card
+	local editorCard = create("Frame", {
+		Name = "ConfigEditorCard",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.PanelAlt,
+		BorderSizePixel = 0,
+		LayoutOrder = 2,
+		ZIndex = 9,
+		Parent = rootContainer,
+	})
+	addCorner(editorCard, RADIUS_MD)
+	create("UIPadding", {
+		PaddingTop = UDim.new(0, 12),
+		PaddingBottom = UDim.new(0, 12),
+		PaddingLeft = UDim.new(0, 14),
+		PaddingRight = UDim.new(0, 14),
+		Parent = editorCard,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = editorCard,
+	})
+
+	makeTextLabel(editorCard, {
+		Name = "Heading",
+		Size = UDim2.new(1, 0, 0, 16),
+		Font = Enum.Font.GothamBold,
+		Text = "Create or update config",
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 13,
+		LayoutOrder = 1,
+		ZIndex = 10,
+	})
+
+	local actionBar = create("Frame", {
+		Name = "ActionBar",
+		Size = UDim2.new(1, 0, 0, 36),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		LayoutOrder = 2,
+		ZIndex = 10,
+		Parent = editorCard,
+	})
+
+	local nameInputShell = create("Frame", {
+		Name = "NameInputShell",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, -208, 1, 0),
+		BackgroundColor3 = Theme.Input,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+		Parent = actionBar,
+	})
+	addCorner(nameInputShell, RADIUS_MD)
+	local nameInputStroke = addStroke(nameInputShell, Theme.Border, 1, 0.7)
+
+	local nameBox = create("TextBox", {
+		Name = "ConfigNameBox",
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 1, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.Gotham,
+		PlaceholderText = "Config name (e.g. Legit, Main)...",
+		PlaceholderColor3 = Theme.Muted,
+		Text = "",
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 13,
+		ZIndex = 11,
+		Parent = nameInputShell,
+	})
+
+	profileTab._maid:Give(nameBox.Focused:Connect(function()
+		playTween(nameInputStroke, FAST_TWEEN_INFO, { Color = Theme.Text, Transparency = 0.1 })
+		playTween(nameInputShell, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.InputHover })
+	end))
+	profileTab._maid:Give(nameBox.FocusLost:Connect(function()
+		playTween(nameInputStroke, FAST_TWEEN_INFO, { Color = Theme.Border, Transparency = 0.7 })
+		playTween(nameInputShell, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+	end))
+
+	local saveBtn = makeTextButton(actionBar, {
+		Name = "SaveConfigButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -126, 0.5, 0),
+		Size = UDim2.fromOffset(74, 34),
+		BackgroundColor3 = Theme.Accent,
+		Font = Enum.Font.GothamBold,
+		Text = "Save",
+		TextColor3 = Color3.fromRGB(0, 0, 0),
+		TextSize = 12,
+		ZIndex = 11,
+	})
+	addCorner(saveBtn, RADIUS_PILL)
+
+	profileTab._maid:Give(saveBtn.MouseEnter:Connect(function()
+		playTween(saveBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.AccentHover })
+	end))
+	profileTab._maid:Give(saveBtn.MouseLeave:Connect(function()
+		playTween(saveBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Accent })
+	end))
+
+	local renameBtn = makeTextButton(actionBar, {
+		Name = "RenameConfigButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -42, 0.5, 0),
+		Size = UDim2.fromOffset(76, 34),
+		BackgroundColor3 = Theme.CardHover,
+		Font = Enum.Font.GothamMedium,
+		Text = "Rename",
+		TextColor3 = Theme.Text,
+		TextSize = 12,
+		ZIndex = 11,
+	})
+	addCorner(renameBtn, RADIUS_PILL)
+
+	profileTab._maid:Give(renameBtn.MouseEnter:Connect(function()
+		playTween(renameBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.CardPressed })
+	end))
+	profileTab._maid:Give(renameBtn.MouseLeave:Connect(function()
+		playTween(renameBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.CardHover })
+	end))
+
+	local refreshBtn = makeTextButton(actionBar, {
+		Name = "RefreshConfigsButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(34, 34),
+		BackgroundColor3 = Theme.Input,
+		Text = "",
+		ZIndex = 11,
+	})
+	addCorner(refreshBtn, RADIUS_PILL)
+	local refreshIcon = makeIcon(refreshBtn, {
+		Icon = "refresh-cw",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(14, 14),
+		Color = Theme.Subtext,
+		ZIndex = 12,
+	})
+
+	profileTab._maid:Give(refreshBtn.MouseEnter:Connect(function()
+		playTween(refreshBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.CardHover })
+		setIconColor(refreshIcon, Theme.Text, FAST_TWEEN_INFO)
+	end))
+	profileTab._maid:Give(refreshBtn.MouseLeave:Connect(function()
+		playTween(refreshBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+		setIconColor(refreshIcon, Theme.Subtext, FAST_TWEEN_INFO)
+	end))
+
+	local storageModeText = configManager:IsPersistent() and ("Folder: " .. configManager:GetFolder())
+		or "Session memory (filesystem unavailable)"
+	local editorCaption = makeTextLabel(editorCard, {
+		Name = "Caption",
+		Size = UDim2.new(1, 0, 0, 16),
+		Font = Enum.Font.Gotham,
+		Text = "Active: None  •  " .. storageModeText,
+		TextColor3 = Theme.Muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 11,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		LayoutOrder = 3,
+		ZIndex = 10,
+	})
+
+	-- 3. Saved Configs List Card
+	local listCard = create("Frame", {
+		Name = "SavedConfigsCard",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.PanelAlt,
+		BorderSizePixel = 0,
+		LayoutOrder = 3,
+		ZIndex = 9,
+		Parent = rootContainer,
+	})
+	addCorner(listCard, RADIUS_MD)
+	create("UIPadding", {
+		PaddingTop = UDim.new(0, 12),
+		PaddingBottom = UDim.new(0, 12),
+		PaddingLeft = UDim.new(0, 14),
+		PaddingRight = UDim.new(0, 14),
+		Parent = listCard,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = listCard,
+	})
+
+	local listHeader = create("Frame", {
+		Name = "ListHeader",
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+		ZIndex = 10,
+		Parent = listCard,
+	})
+
+	local listTitle = makeTextLabel(listHeader, {
+		Name = "Title",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, -130, 1, 0),
+		Font = Enum.Font.GothamBold,
+		Text = "Saved configs (0)",
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 13,
+		ZIndex = 10,
+	})
+
+	local clearAutoloadBtn = makeTextButton(listHeader, {
+		Name = "ClearAutoloadButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(104, 24),
+		BackgroundColor3 = Theme.Input,
+		Font = Enum.Font.GothamMedium,
+		Text = "Clear autoload",
+		TextColor3 = Theme.Subtext,
+		TextSize = 11,
+		Visible = false,
+		ZIndex = 11,
+	})
+	addCorner(clearAutoloadBtn, RADIUS_PILL)
+
+	profileTab._maid:Give(clearAutoloadBtn.MouseEnter:Connect(function()
+		playTween(clearAutoloadBtn, FAST_TWEEN_INFO, {
+			BackgroundColor3 = Theme.CardHover,
+			TextColor3 = Theme.Text,
+		})
+	end))
+	profileTab._maid:Give(clearAutoloadBtn.MouseLeave:Connect(function()
+		playTween(clearAutoloadBtn, FAST_TWEEN_INFO, {
+			BackgroundColor3 = Theme.Input,
+			TextColor3 = Theme.Subtext,
+		})
+	end))
+
+	local rowsContainer = create("Frame", {
+		Name = "Rows",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		LayoutOrder = 2,
+		ZIndex = 10,
+		Parent = listCard,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 4),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = rowsContainer,
+	})
+
+	local rowsMaid = nil
+	profileTab._maid:Give(function()
+		if rowsMaid then
+			rowsMaid:Cleanup()
+			rowsMaid = nil
+		end
+	end)
+
+	local selectedForEdit = nil
+
+	local function refreshList()
+		if self._destroyed or profileTab._destroyed then
+			return
+		end
+		if rowsMaid then
+			rowsMaid:Cleanup()
+		end
+		rowsMaid = Maid.new()
+
+		local configs = configManager:List()
+		local autoloadName = configManager:GetAutoload()
+		local activeName = configManager:GetActiveConfig()
+
+		local plural = #configs == 1 and "config" or "configs"
+		profileMetaLabel.Text = string.format("@%s  •  %d saved %s", username, #configs, plural)
+		listTitle.Text = string.format("Saved configs (%d)", #configs)
+		editorCaption.Text = string.format(
+			"Active: %s  •  %s",
+			activeName or "None",
+			storageModeText
+		)
+
+		if autoloadName then
+			autoloadBadge.BackgroundColor3 = Theme.CardHover
+			autoloadBadgeText.Text = "Autoload: " .. autoloadName
+			autoloadBadgeText.TextColor3 = Theme.Text
+			setIconColor(autoloadBadgeIcon, Theme.AccentHover)
+			clearAutoloadBtn.Visible = true
+		else
+			autoloadBadge.BackgroundColor3 = Theme.Input
+			autoloadBadgeText.Text = "No autoload"
+			autoloadBadgeText.TextColor3 = Theme.Subtext
+			setIconColor(autoloadBadgeIcon, Theme.Subtext)
+			clearAutoloadBtn.Visible = false
+		end
+
+		if #configs == 0 then
+			local emptyLabel = makeTextLabel(rowsContainer, {
+				Name = "EmptyState",
+				Size = UDim2.new(1, 0, 0, 44),
+				Font = Enum.Font.Gotham,
+				Text = "No saved configs yet. Enter a name above and click Save.",
+				TextColor3 = Theme.Muted,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextSize = 12,
+				ZIndex = 10,
+			})
+			rowsMaid:Give(emptyLabel)
+			return
+		end
+
+		for index, item in ipairs(configs) do
+			local rowBg = item.IsActive and Theme.Selected or Theme.Card
+			local rowBgTrans = item.IsActive and 0 or 1
+			local row = create("Frame", {
+				Name = "ConfigRow_" .. item.Name,
+				Size = UDim2.new(1, 0, 0, 48),
+				BackgroundColor3 = rowBg,
+				BackgroundTransparency = rowBgTrans,
+				BorderSizePixel = 0,
+				LayoutOrder = index,
+				ZIndex = 10,
+				Parent = rowsContainer,
+			})
+			addCorner(row, RADIUS_MD)
+			rowsMaid:Give(row)
+
+			local selectHitbox = makeTextButton(row, {
+				Name = "SelectHitbox",
+				Position = UDim2.fromOffset(0, 0),
+				Size = UDim2.new(1, -162, 1, 0),
+				BackgroundTransparency = 1,
+				Text = "",
+				ZIndex = 11,
+			})
+
+			makeIcon(row, {
+				Icon = "folder",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 12, 0.5, 0),
+				Size = UDim2.fromOffset(16, 16),
+				Color = item.IsActive and Theme.AccentHover or Theme.Subtext,
+				ZIndex = 11,
+			})
+
+			makeTextLabel(row, {
+				Name = "ConfigName",
+				Position = UDim2.fromOffset(38, 7),
+				Size = UDim2.new(1, -206, 0, 18),
+				Font = item.IsActive and Enum.Font.GothamBold or Enum.Font.GothamMedium,
+				Text = item.Name,
+				TextColor3 = item.IsActive and Theme.AccentHover or Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextSize = 13,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 11,
+			})
+
+			local tags = { string.format("%d settings", item.Count) }
+			if item.IsActive then
+				table.insert(tags, "Active")
+			end
+			if item.IsAutoload then
+				table.insert(tags, "Autoload")
+			end
+			makeTextLabel(row, {
+				Name = "ConfigMeta",
+				Position = UDim2.fromOffset(38, 25),
+				Size = UDim2.new(1, -206, 0, 15),
+				Font = Enum.Font.Gotham,
+				Text = table.concat(tags, "  •  "),
+				TextColor3 = item.IsAutoload and Theme.AccentHover or Theme.Muted,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextSize = 11,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 11,
+			})
+
+			rowsMaid:Give(selectHitbox.MouseEnter:Connect(function()
+				if not item.IsActive then
+					playTween(row, FAST_TWEEN_INFO, {
+						BackgroundColor3 = Theme.CardHover,
+						BackgroundTransparency = 0,
+					})
+				end
+			end))
+			rowsMaid:Give(selectHitbox.MouseLeave:Connect(function()
+				if not item.IsActive then
+					playTween(row, FAST_TWEEN_INFO, {
+						BackgroundTransparency = 1,
+					})
+				end
+			end))
+			rowsMaid:Give(selectHitbox.MouseButton1Click:Connect(function()
+				selectedForEdit = item.Name
+				nameBox.Text = item.Name
+			end))
+
+			local rowActions = create("Frame", {
+				Name = "RowActions",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -10, 0.5, 0),
+				Size = UDim2.fromOffset(148, 28),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 11,
+				Parent = row,
+			})
+			create("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 5),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Parent = rowActions,
+			})
+
+			-- Load pill
+			local loadIdleBg = item.IsActive and Theme.CardPressed or Theme.CardHover
+			local loadBtn = makeTextButton(rowActions, {
+				Name = "LoadButton",
+				Size = UDim2.fromOffset(50, 26),
+				BackgroundColor3 = loadIdleBg,
+				Font = Enum.Font.GothamMedium,
+				Text = "Load",
+				TextColor3 = Theme.Text,
+				TextSize = 11,
+				LayoutOrder = 1,
+				ZIndex = 12,
+			})
+			addCorner(loadBtn, RADIUS_PILL)
+			rowsMaid:Give(loadBtn.MouseEnter:Connect(function()
+				playTween(loadBtn, FAST_TWEEN_INFO, {
+					BackgroundColor3 = Theme.Accent,
+					TextColor3 = Color3.fromRGB(0, 0, 0),
+				})
+			end))
+			rowsMaid:Give(loadBtn.MouseLeave:Connect(function()
+				playTween(loadBtn, FAST_TWEEN_INFO, {
+					BackgroundColor3 = loadIdleBg,
+					TextColor3 = Theme.Text,
+				})
+			end))
+			rowsMaid:Give(loadBtn.MouseButton1Click:Connect(function()
+				local ok, result = configManager:Load(item.Name)
+				if ok then
+					selectedForEdit = item.Name
+					nameBox.Text = item.Name
+					self:Notify({
+						Type = "Success",
+						Title = "Config Loaded",
+						Content = string.format("Applied \"%s\" (%d settings).", item.Name, tonumber(result) or 0),
+						Duration = 2.5,
+					})
+				else
+					self:Notify({
+						Type = "Error",
+						Title = "Load Failed",
+						Content = tostring(result),
+						Duration = 3,
+					})
+				end
+			end))
+
+			-- Overwrite (Save) icon button
+			local overwriteBtn = makeTextButton(rowActions, {
+				Name = "OverwriteButton",
+				Size = UDim2.fromOffset(26, 26),
+				BackgroundColor3 = Theme.Input,
+				Text = "",
+				LayoutOrder = 2,
+				ZIndex = 12,
+			})
+			addCorner(overwriteBtn, RADIUS_PILL)
+			local overwriteIcon = makeIcon(overwriteBtn, {
+				Icon = "save",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(13, 13),
+				Color = Theme.Subtext,
+				ZIndex = 13,
+			})
+			rowsMaid:Give(overwriteBtn.MouseEnter:Connect(function()
+				playTween(overwriteBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.CardPressed })
+				setIconColor(overwriteIcon, Theme.Text, FAST_TWEEN_INFO)
+			end))
+			rowsMaid:Give(overwriteBtn.MouseLeave:Connect(function()
+				playTween(overwriteBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+				setIconColor(overwriteIcon, Theme.Subtext, FAST_TWEEN_INFO)
+			end))
+			rowsMaid:Give(overwriteBtn.MouseButton1Click:Connect(function()
+				local ok, result = configManager:Save(item.Name)
+				if ok then
+					self:Notify({
+						Type = "Success",
+						Title = "Config Saved",
+						Content = string.format("Updated \"%s\".", tostring(result)),
+						Duration = 2.5,
+					})
+				else
+					self:Notify({
+						Type = "Error",
+						Title = "Save Failed",
+						Content = tostring(result),
+						Duration = 3,
+					})
+				end
+			end))
+
+			-- Autoload star toggle button
+			local autoBg = item.IsAutoload and Color3.fromRGB(22, 66, 39) or Theme.Input
+			local autoIconColor = item.IsAutoload and Theme.AccentHover or Theme.Subtext
+			local autoloadBtn = makeTextButton(rowActions, {
+				Name = "AutoloadButton",
+				Size = UDim2.fromOffset(26, 26),
+				BackgroundColor3 = autoBg,
+				Text = "",
+				LayoutOrder = 3,
+				ZIndex = 12,
+			})
+			addCorner(autoloadBtn, RADIUS_PILL)
+			local autoloadIcon = makeIcon(autoloadBtn, {
+				Icon = "star",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(13, 13),
+				Color = autoIconColor,
+				ZIndex = 13,
+			})
+			rowsMaid:Give(autoloadBtn.MouseEnter:Connect(function()
+				if not item.IsAutoload then
+					playTween(autoloadBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.CardPressed })
+					setIconColor(autoloadIcon, Theme.AccentHover, FAST_TWEEN_INFO)
+				end
+			end))
+			rowsMaid:Give(autoloadBtn.MouseLeave:Connect(function()
+				if not item.IsAutoload then
+					playTween(autoloadBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+					setIconColor(autoloadIcon, Theme.Subtext, FAST_TWEEN_INFO)
+				end
+			end))
+			rowsMaid:Give(autoloadBtn.MouseButton1Click:Connect(function()
+				if item.IsAutoload then
+					configManager:ClearAutoload()
+					self:Notify({
+						Type = "Info",
+						Title = "Autoload Cleared",
+						Content = string.format("Disabled autoload for \"%s\".", item.Name),
+						Duration = 2.5,
+					})
+				else
+					local ok, result = configManager:SetAutoload(item.Name)
+					if ok then
+						self:Notify({
+							Type = "Success",
+							Title = "Autoload Set",
+							Content = string.format("\"%s\" will load automatically on startup.", tostring(result)),
+							Duration = 2.5,
+						})
+					end
+				end
+			end))
+
+			-- Delete button
+			local deleteBtn = makeTextButton(rowActions, {
+				Name = "DeleteButton",
+				Size = UDim2.fromOffset(26, 26),
+				BackgroundColor3 = Theme.Input,
+				Text = "",
+				LayoutOrder = 4,
+				ZIndex = 12,
+			})
+			addCorner(deleteBtn, RADIUS_PILL)
+			local deleteIcon = makeIcon(deleteBtn, {
+				Icon = "trash-2",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(13, 13),
+				Color = Theme.Subtext,
+				ZIndex = 13,
+			})
+			rowsMaid:Give(deleteBtn.MouseEnter:Connect(function()
+				playTween(deleteBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Color3.fromRGB(74, 31, 36) })
+				setIconColor(deleteIcon, Theme.Danger, FAST_TWEEN_INFO)
+			end))
+			rowsMaid:Give(deleteBtn.MouseLeave:Connect(function()
+				playTween(deleteBtn, FAST_TWEEN_INFO, { BackgroundColor3 = Theme.Input })
+				setIconColor(deleteIcon, Theme.Subtext, FAST_TWEEN_INFO)
+			end))
+			rowsMaid:Give(deleteBtn.MouseButton1Click:Connect(function()
+				local ok, result = configManager:Delete(item.Name)
+				if ok then
+					if selectedForEdit == item.Name then
+						selectedForEdit = nil
+					end
+					self:Notify({
+						Type = "Warning",
+						Title = "Config Deleted",
+						Content = string.format("Removed \"%s\".", tostring(result)),
+						Duration = 2.5,
+					})
+				else
+					self:Notify({
+						Type = "Error",
+						Title = "Delete Failed",
+						Content = tostring(result),
+						Duration = 3,
+					})
+				end
+			end))
+		end
+	end
+
+	profileTab._maid:Give(saveBtn.MouseButton1Click:Connect(function()
+		local targetName = nameBox.Text
+		if targetName == "" and configManager:GetActiveConfig() then
+			targetName = configManager:GetActiveConfig()
+		end
+		local ok, result = configManager:Save(targetName)
+		if ok then
+			selectedForEdit = result
+			nameBox.Text = result
+			self:Notify({
+				Type = "Success",
+				Title = "Config Saved",
+				Content = string.format("Saved \"%s\".", tostring(result)),
+				Duration = 2.5,
+			})
+		else
+			self:Notify({
+				Type = "Warning",
+				Title = "Config Name Required",
+				Content = tostring(result),
+				Duration = 2.5,
+			})
+		end
+	end))
+
+	profileTab._maid:Give(renameBtn.MouseButton1Click:Connect(function()
+		local sourceName = selectedForEdit or configManager:GetActiveConfig()
+		if not sourceName then
+			self:Notify({
+				Type = "Warning",
+				Title = "Select a Config",
+				Content = "Click a saved config first, type the new name, then click Rename.",
+				Duration = 3,
+			})
+			return
+		end
+		local newName = nameBox.Text
+		local ok, result = configManager:Rename(sourceName, newName)
+		if ok then
+			selectedForEdit = result
+			nameBox.Text = result
+			self:Notify({
+				Type = "Success",
+				Title = "Config Renamed",
+				Content = string.format("Renamed \"%s\" to \"%s\".", sourceName, tostring(result)),
+				Duration = 2.5,
+			})
+		else
+			self:Notify({
+				Type = "Warning",
+				Title = "Rename Failed",
+				Content = tostring(result),
+				Duration = 3,
+			})
+		end
+	end))
+
+	profileTab._maid:Give(refreshBtn.MouseButton1Click:Connect(function()
+		refreshList()
+	end))
+
+	profileTab._maid:Give(clearAutoloadBtn.MouseButton1Click:Connect(function()
+		configManager:ClearAutoload()
+		self:Notify({
+			Type = "Info",
+			Title = "Autoload Cleared",
+			Content = "No config will load automatically on startup.",
+			Duration = 2.5,
+		})
+	end))
+
+	profileTab._maid:Give(configManager:OnChanged(refreshList))
+	refreshList()
+
+	return profileTab
 end
 
 function WindowMethods:_createSettingsTab()
@@ -5112,6 +6719,7 @@ function WindowMethods:_createSettingsTab()
 			Text = "Show loading",
 			Description = "Enable splash screen before revealing UI.",
 			Default = loading:IsEnabled(),
+			IgnoreConfig = true,
 			Callback = function(enabled)
 				loading:SetEnabled(enabled)
 			end,
@@ -5121,6 +6729,7 @@ function WindowMethods:_createSettingsTab()
 			Text = "Loading title",
 			Placeholder = "Splash title...",
 			Default = loading._title,
+			IgnoreConfig = true,
 			Callback = function(text)
 				loading:SetTitle(text ~= "" and text or self._titleLabel.Text)
 			end,
@@ -5130,6 +6739,7 @@ function WindowMethods:_createSettingsTab()
 			Text = "Loading subtitle",
 			Placeholder = "Splash subtitle...",
 			Default = loading._subtitle,
+			IgnoreConfig = true,
 			Callback = function(text)
 				loading:SetSubtitle(text)
 			end,
@@ -5139,6 +6749,7 @@ function WindowMethods:_createSettingsTab()
 			Text = "Loading text",
 			Placeholder = "Initial status text...",
 			Default = loading._defaultText,
+			IgnoreConfig = true,
 			Callback = function(text)
 				loading:SetDefaultText(text ~= "" and text or "Preparing your interface")
 			end,
@@ -5151,6 +6762,7 @@ function WindowMethods:_createSettingsTab()
 			Default = math.clamp(loading._duration, 0.5, 8),
 			Increment = 0.1,
 			Suffix = "s",
+			IgnoreConfig = true,
 			Callback = function(seconds)
 				loading:SetDuration(seconds)
 			end,
@@ -5160,6 +6772,7 @@ function WindowMethods:_createSettingsTab()
 			Text = "Loading icon",
 			Placeholder = "loader-circle",
 			Default = loading._iconName,
+			IgnoreConfig = true,
 			Callback = function(iconName)
 				loading:SetIcon(iconName)
 			end,
@@ -5599,7 +7212,7 @@ function Library:CreateWindow(config)
 		Name = config.Name or ("SpotifyUI_%d"):format(self._windowCounter),
 		IgnoreGuiInset = false,
 		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Global,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = config.DisplayOrder or 50,
 		Parent = parent,
 	})
@@ -5894,7 +7507,7 @@ function Library:CreateWindow(config)
 	local tabsContainer = create("ScrollingFrame", {
 		Name = "Tabs",
 		Position = UDim2.fromOffset(8, 10),
-		Size = UDim2.new(1, -16, 1, -68),
+		Size = UDim2.new(1, -16, 1, -108),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
@@ -5914,13 +7527,28 @@ function Library:CreateWindow(config)
 
 	create("Frame", {
 		Name = "SettingsDivider",
-		Position = UDim2.new(0, 12, 1, -54),
+		Position = UDim2.new(0, 12, 1, -94),
 		Size = UDim2.new(1, -24, 0, 1),
 		BackgroundColor3 = Theme.Divider,
 		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
 		ZIndex = 6,
 		Parent = sidebar,
+	})
+
+	local profileTabsContainer = create("Frame", {
+		Name = "ProfileTab",
+		Position = UDim2.new(0, 8, 1, -86),
+		Size = UDim2.new(1, -16, 0, 38),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Parent = sidebar,
+	})
+	create("UIListLayout", {
+		Padding = UDim.new(0, 0),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = profileTabsContainer,
 	})
 
 	local settingsTabsContainer = create("Frame", {
@@ -6779,6 +8407,7 @@ function Library:CreateWindow(config)
 		_titleLabel = titleLabel,
 		_subtitleLabel = subtitleLabel,
 		_tabsContainer = tabsContainer,
+		_profileTabsContainer = profileTabsContainer,
 		_settingsTabsContainer = settingsTabsContainer,
 		_currentTabLabel = currentTabLabel,
 		_searchGroup = searchGroup,
@@ -6840,7 +8469,9 @@ function Library:CreateWindow(config)
 		_notificationCounter = 0,
 		_tabs = {},
 		_currentTab = nil,
+		_profileTab = nil,
 		_settingsTab = nil,
+		_configManager = nil,
 		_keybind = initialKeybind,
 		_keybindListeners = {},
 		_activeKeybindPicker = nil,
@@ -7201,14 +8832,30 @@ function Library:CreateWindow(config)
 		end))
 	end
 
+	window._configManager = ConfigManager.new(window, config.ConfigFolder)
+	window:_createProfileTab()
 	window:_createSettingsTab()
 	local initialSelectionTaskId
 	initialSelectionTaskId = maid:Give(task.defer(function()
 		maid:Forget(initialSelectionTaskId)
-		if not window._destroyed and not window._currentTab and window._settingsTab then
-			window:SelectTab(window._settingsTab)
+		if not window._destroyed and not window._currentTab then
+			if window._profileTab then
+				window:SelectTab(window._profileTab)
+			elseif window._settingsTab then
+				window:SelectTab(window._settingsTab)
+			end
 		end
 	end))
+
+	if config.AutoLoad ~= false then
+		local autoloadTaskId
+		autoloadTaskId = maid:Give(task.delay(0.25, function()
+			maid:Forget(autoloadTaskId)
+			if not window._destroyed and window._configManager then
+				window._configManager:TryAutoload(config.NotifyAutoload ~= false)
+			end
+		end))
+	end
 
 	local initialScaleText = string.format("%d%%", math.floor(window._userScale * 100 + 0.5))
 	window._scaleLabel.Text = initialScaleText
